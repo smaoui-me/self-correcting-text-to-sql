@@ -96,6 +96,7 @@ def main():
     schema = database.schema()
     metadata = {
         "telemetry_version": 1,
+        "llm_configuration": settings.experiment_metadata(),
         "utc": datetime.now(timezone.utc).isoformat(), "model": settings.model,
         "temperature": 0, "python": platform.python_version(),
         "bank_version": bank["version"],

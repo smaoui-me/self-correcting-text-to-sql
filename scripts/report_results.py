@@ -48,6 +48,15 @@ def render_report(report):
     if "AuthenticationError" in provider_errors:
         health.append("- Check the Groq credential supplied to the running process/container before repeating the benchmark.")
     position = lines.index("## SQL execution")
+    configuration = meta.get("llm_configuration")
+    if configuration:
+        health += [f"- Provider: {configuration['provider']}; configured requests/minute: {configuration['requests_per_minute']}.",
+                   f"- HTTP 429 retry budget: {configuration['rate_limit_retries']}; maximum waiting seconds per call: {configuration['max_wait_seconds']}."]
+    transport = [c["transport"] for r in records for c in (r.get("model_calls") or []) if "transport" in c]
+    if transport:
+        health += [f"- Recorded HTTP attempts: {sum(c['http_attempts'] for c in transport)}.",
+                   f"- Recorded HTTP 429 responses (including recovered): {sum(c['rate_limit_responses'] for c in transport)}.",
+                   f"- Recorded pacing/backoff wait: {sum(c['wait_seconds'] for c in transport):.3f} seconds."]
     lines[position:position] = health + [""]
     latency = metrics["average_retry_latency_seconds"]
     lines.append(f"| Average completed retry latency | {'N/A' if latency is None else f'{latency:.3f} s'} |")
@@ -65,7 +74,7 @@ def render_report(report):
     if telemetry["by_stage"] is None:
         lines.append("- Formatting completion, stage durations, and token usage: not recorded.")
     else:
-        lines += ["", "Only instrumented cases contribute below. Calls are logical invocations, including SDK retry time; individual HTTP attempts are not observed.", "",
+        lines += ["", "Only instrumented cases contribute below. Calls are logical invocations including waiting and retry time. Transport counters are shown when recorded; legacy SDK retries are not observable.", "",
                   "| Stage | Calls | Completed | Errors | Provider errors | Total seconds | Reported total tokens | Token coverage (calls) |",
                   "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
         for stage, stats in telemetry["by_stage"].items():

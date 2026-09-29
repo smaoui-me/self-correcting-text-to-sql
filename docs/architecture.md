@@ -11,7 +11,7 @@ flowchart LR
     U[CLI question] --> G[LangGraph workflow]
     B[Benchmark runner] --> G
     DB[(Read-only Chinook SQLite)] -->|Schema DDL| G
-    G -->|Question, schema, SQL errors| L[Groq model API]
+    G -->|Question, schema, SQL errors| L[Configured model API]
     L -->|Generated or corrected SQL| G
     G -->|SQL through execution boundary| DB
     DB -->|Rows or SQLite error| G
@@ -74,7 +74,7 @@ These decisions describe the implemented baseline. Revisit conditions identify e
 | Invalid SQL or schema reference | SQLite traceback feeds bounded correction. | Repeated corrections may fail or alter the intended meaning. |
 | Executable but incorrect SQL | Execution succeeds and the formatter runs. | Only offline reference comparison detects the mismatch. |
 | Ambiguous or unsupported question | Follows the same generation path. | No dedicated clarification stage or explicit answerability decision. |
-| Provider timeout, rate limit, or outage | Client timeout is 30 seconds with up to two configured transport retries; generation/repair failures terminate. | This is not a whole-request deadline. SDK retries and graph retries can amplify load. |
+| Provider timeout, rate limit, or outage | Client timeout defaults to 30 seconds; HTTP 429 retries and pacing are configurable and bounded. Generation/repair failures terminate. | This is not a whole-request deadline. Transport retries and graph retries can amplify load; SDK retries are disabled in configured clients. |
 | Large result or expensive query | Two-second cooperative SQLite deadline, 20,000-character SQL limit, and 1,000-row result cap. | Row count is not a byte limit; large cells and intermediate operations can still consume memory. |
 | Formatting failure or inaccurate prose | Provider failure falls back to a result preview; normal formatting sees at most 50 rows. | Generated explanations can misstate values; their faithfulness is not execution-scored. |
 | Interrupted benchmark | Completed cases are saved after each question using temporary-file replacement. | In-flight work is lost, there is no resume mechanism, and a single output path is not safe for concurrent writers. |
@@ -86,7 +86,7 @@ These decisions describe the implemented baseline. Revisit conditions identify e
 
 If independent requests were admitted concurrently through a future service wrapper, the expected pressure points would be:
 
-1. **Provider demand and retry amplification.** A nonempty first-attempt success uses two logical model calls: generation and formatting. A success after two SQL corrections uses four. Under those assumptions, 10,000 simultaneous questions would create demand for 20,000–40,000 logical calls over their lifetimes, before eligible SDK retries. Provider throughput, latency, and quota limits would need measurement; there is no shared limiter or circuit breaker today.
+1. **Provider demand and retry amplification.** A nonempty first-attempt success uses two logical model calls: generation and formatting. A success after two SQL corrections uses four. Under those assumptions, 10,000 simultaneous questions would create demand for 20,000–40,000 logical calls over their lifetimes, before eligible HTTP 429 retries. Provider throughput, latency, and quota limits would need measurement; there is no shared limiter or circuit breaker today.
 2. **Blocking request lifetime.** Model calls and SQL execution are synchronous. A wrapper that creates a thread or process per request would retain resources while waiting on the provider. No application-level admission limit or end-to-end deadline controls that accumulation. A bounded worker pool and backpressure would be design candidates, not guaranteed fixes.
 3. **In-process database work.** Each SQL execution opens and closes a connection; there is no connection pool to saturate. Concurrent scans and joins would compete for CPU, filesystem access, and memory. The experiment is read-only, so attributing its primary bottleneck to SQLite write-lock contention would be unsupported.
 4. **Memory retention and container limits.** State retains SQL, results, and error history, while the benchmark retains all completed records. Memory therefore grows with concurrent work and retained artifacts even without a leak. The current Compose service has a 1 GiB memory limit, two-CPU quota, and 128-PID limit; it can throttle, fail to create additional workers, or be terminated before that hypothetical load is reached. No memory leak has been established.

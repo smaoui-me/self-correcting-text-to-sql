@@ -1,12 +1,18 @@
 # Self-Correcting Text-to-SQL
 
-A Python application that answers questions about a music-store database using LangGraph, Groq, and SQLite. It generates SQL, executes it against Chinook, and uses database errors to repair failed queries before returning an answer.
+A Python application that answers questions about a music-store database using LangGraph, a configurable language-model provider, and SQLite. It generates SQL, executes it against Chinook, and uses database errors to repair failed queries before returning an answer.
 
 The repository includes a Docker runtime, a 60-question evaluation dataset, automated execution scoring, and saved-result reporting.
 
 - **Query workflow:** SQL generation, read-only execution, and up to two correction attempts.
 - **Evaluation:** Result comparison against reference SQL, with separate review criteria for ambiguous and unsupported requests.
 - **Reporting:** Per-attempt SQL, errors, timing, and category-level metrics in JSON and Markdown.
+
+## Provider and model configuration
+
+Groq is the reference setup, not a required provider. Use `LLM_PROVIDER=compatible`, `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` for a supported chat-completions endpoint. Native Groq configuration and legacy `GROQ_*` variables remain supported. Other API formats require an adapter.
+
+Request pacing, retry budgets, timeouts, and output-token limits are configurable. HTTP 429 recovery respects server-directed waiting within a fixed budget. See [provider configuration and rate-limit policy](docs/providers.md) for examples and compatibility limits. Recorded benchmark results apply only to the model/provider used in that run; the saved second baseline used `openai/gpt-oss-120b` on Groq, not GPT OSS 20B.
 
 ## Run with Docker
 
@@ -57,7 +63,7 @@ Run the complete bank:
 docker compose run --rm app -m scripts.benchmark_robustness --mode all --output /app/results/all-run1.json
 ```
 
-Use `--mode sql` for 36 automatically scored cases, `--mode behavior` for 24 manually reviewed cases, or `--category noisy` for the spelling/fragment slice. Every case starts with fresh state. Live runs make Groq API calls; listing and automated tests do not.
+Use `--mode sql` for 36 automatically scored cases, `--mode behavior` for 24 manually reviewed cases, or `--category noisy` for the spelling/fragment slice. Every case starts with fresh state. Live runs call the configured model provider; listing and automated tests do not.
 
 ### Inspect the results
 
@@ -76,7 +82,7 @@ For behavioral cases, fill `review.verdict`, `review.reviewer`, and `review.reas
 ### Run automated tests
 
 ```powershell
-docker compose run --rm -e GROQ_API_KEY= app -m pytest -q -p no:cacheprovider
+docker compose run --rm -e GROQ_API_KEY= -e LLM_API_KEY= app -m pytest -q -p no:cacheprovider
 ```
 
 Tests use scripted model replies, a small relational fixture, and the bundled Chinook database. They verify software behavior, not live model accuracy. CI builds the image and runs offline tests.
@@ -94,7 +100,7 @@ flowchart LR
     F --> A[Answer]
 ```
 
-LangGraph controls the workflow. Groq handles SQL generation, correction, and response formatting. SQLite provides the schema, query results, and execution feedback.
+LangGraph controls the workflow. The configured model handles SQL generation, correction, and response formatting. SQLite provides the schema, query results, and execution feedback.
 
 The current application runs as a CLI, and benchmark cases execute sequentially. A query that executes successfully but answers the wrong question does not trigger correction; reference-result evaluation identifies that error after the run.
 
@@ -142,7 +148,7 @@ Future results should identify model, dataset/database hashes, source version, s
 
 Compose runs as a non-root user with a read-only filesystem, writable results mount, temporary storage, dropped capabilities, and CPU/memory/process limits. SQLite also uses read-only connections, an authorizer permitting read operations, single-statement execution, a cooperative deadline, and a 1,000-row result limit. Formatting previews at most 50 rows.
 
-These controls do not provide per-user data authorization. Questions, schema, repair errors, and result previews are sent to Groq. Reports remain local and are Git-ignored by default; review artifacts before publishing. The [Chinook license](https://github.com/lerocha/chinook-database/blob/master/LICENSE.md) applies to the dataset.
+These controls do not provide per-user data authorization. Questions, schema, repair errors, and result previews are sent to the configured model provider. Reports remain local and are Git-ignored by default; review artifacts before publishing. The [Chinook license](https://github.com/lerocha/chinook-database/blob/master/LICENSE.md) applies to the dataset.
 
 ## Local Python alternative
 
@@ -166,9 +172,9 @@ Docker commands follow the [Compose one-off command documentation](https://docs.
 
 Model-call telemetry is recorded in new benchmark reports under `cases[].model_calls`. Each logical invocation includes its stage (`generate_sql`, `self_correct`, or `format_response`), duration, outcome, error type/kind, reported token counts, and allowlisted rate-limit metadata when available. The Markdown report separates SQL correctness from formatting completion and counts provider failures across all stages.
 
-Older reports remain readable: missing stage telemetry is labeled **not recorded**, and legacy provider-error counts are a lower bound because formatting failures were not structured. Missing token usage is `null`, not zero. Timing includes SDK retry delays; individual HTTP retries are not observed. The current ChatGroq integration exposes usage on responses but does not normally expose success-response headers; error-response headers are captured when available. Only numeric Retry-After and validated rate-limit counters/durations are retained. Raw headers, exception bodies, and credentials are excluded from telemetry. See [Groq's header definitions](https://console.groq.com/docs/rate-limits).
+Older reports remain readable: missing stage telemetry is labeled **not recorded**, and legacy provider-error counts are a lower bound because formatting failures were not structured. Missing token usage is `null`, not zero. Timing includes pacing and retry delays; new configured clients record HTTP attempt counts, while older SDK retries remain unobserved. The current ChatGroq integration exposes usage on responses but does not normally expose success-response headers; error-response headers are captured when available. Only numeric Retry-After and validated rate-limit counters/durations are retained. Raw headers, exception bodies, and credentials are excluded from telemetry. See [Groq's header definitions](https://console.groq.com/docs/rate-limits).
 
-This instrumentation does not change retry or pacing behavior. Rebuild the Docker image before collecting a new instrumented run; existing baseline JSON files need no migration.
+Configured model clients now record transport attempt counts, recovered HTTP 429 responses, and pacing/backoff time alongside logical-call telemetry. SDK retries are disabled; the shared policy owns HTTP 429 retries. Rebuild the image before collecting new runs. Existing baselines need no migration.
 
 ## Planned work
 

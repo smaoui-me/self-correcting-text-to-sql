@@ -1,8 +1,9 @@
-"""Safe observations of logical model calls, not individual SDK HTTP retries."""
+"""Safe logical-call observations with optional transport retry counters."""
 import re
 import time
 from collections.abc import Mapping
 from typing import TypedDict
+from typing_extensions import NotRequired
 
 
 class ModelCall(TypedDict):
@@ -14,6 +15,7 @@ class ModelCall(TypedDict):
     status_code: int | None
     token_usage: dict[str, int | None]
     rate_limit_headers: dict[str, str]
+    transport: NotRequired[dict[str, int | float]]
 
 
 STAGES = ("generate_sql", "self_correct", "format_response")
@@ -71,6 +73,8 @@ def invoke_observed(llm, messages, stage):
         if not isinstance(response.content, str) or not response.content.strip():
             event.update(outcome="error", error_type="ValueError", error_kind="response_validation")
     event["duration_seconds"] = time.perf_counter() - start
+    if isinstance(getattr(llm, "last_call_stats", None), dict):
+        event["transport"] = dict(llm.last_call_stats)
     return (response.content if event["outcome"] == "success" else None), event
 
 

@@ -1,6 +1,7 @@
 """Load configuration explicitly; importing this module never calls Groq."""
 import os
 import sys
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,20 +21,57 @@ def configure_console() -> None:
 class Settings:
     database_path: Path
     model: str = "llama-3.1-8b-instant"
+    provider: str = "groq"
+    base_url: str = ""
+    requests_per_minute: float = 20
+    rate_limit_retries: int = 3
+    max_wait_seconds: float = 120
+    request_timeout: float = 30
+    max_output_tokens: int = 2048
+
+    def __post_init__(self):
+        if self.provider not in {"groq", "compatible"}:
+            raise ValueError("LLM_PROVIDER must be groq or compatible")
+        for value in (self.requests_per_minute, self.max_wait_seconds, self.request_timeout):
+            if not math.isfinite(value) or value < 0:
+                raise ValueError("Rate and timeout settings must be finite and nonnegative")
+        if self.request_timeout == 0 or self.max_output_tokens < 1 or not 0 <= self.rate_limit_retries <= 10:
+            raise ValueError("Invalid timeout, token limit, or retry count (0-10)")
+        if self.provider == "compatible":
+            from urllib.parse import urlsplit
+            url = urlsplit(self.base_url)
+            if not self.model or url.scheme not in {"https", "http"} or not url.hostname or url.username or url.password or url.query or url.fragment:
+                raise ValueError("Compatible provider requires LLM_MODEL and an http(s) LLM_BASE_URL without credentials or query")
+
+    def experiment_metadata(self):
+        return {"provider": self.provider, "endpoint": self.base_url or "https://api.groq.com",
+                "requests_per_minute": self.requests_per_minute,
+                "rate_limit_retries": self.rate_limit_retries, "max_wait_seconds": self.max_wait_seconds,
+                "request_timeout": self.request_timeout, "max_output_tokens": self.max_output_tokens}
 
     @classmethod
     def load(cls) -> "Settings":
         load_dotenv(ROOT / ".env")
         path = Path(os.getenv("DATABASE_PATH", "chinook.db"))
-        return cls(path if path.is_absolute() else ROOT / path,
-                   os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"))
+        provider = os.getenv("LLM_PROVIDER", "groq") or "groq"
+        fallback_model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant") if provider == "groq" else ""
+        model = os.getenv("LLM_MODEL") or fallback_model
+        return cls(path if path.is_absolute() else ROOT / path, model, provider,
+                   os.getenv("LLM_BASE_URL", ""), float(os.getenv("LLM_REQUESTS_PER_MINUTE", "20")),
+                   int(os.getenv("LLM_RATE_LIMIT_RETRIES", "3")), float(os.getenv("LLM_MAX_WAIT_SECONDS", "120")),
+                   float(os.getenv("LLM_TIMEOUT_SECONDS", "30")), int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2048")))
 
 
 def create_llm(settings: Settings):
-    from langchain_groq import ChatGroq
-
-    key = os.getenv("GROQ_API_KEY", "").strip()
+    from src.providers import CompatibleChatModel, PacedModel
+    key = (os.getenv("LLM_API_KEY") or (os.getenv("GROQ_API_KEY", "") if settings.provider == "groq" else "")).strip()
     if not key or key == "your_groq_api_key_here":
-        raise ValueError("Set GROQ_API_KEY in .env before running a live query.")
-    return ChatGroq(model=settings.model, api_key=key, temperature=0,
-                    timeout=30, max_retries=2, max_tokens=2048)
+        raise ValueError("Set LLM_API_KEY (or GROQ_API_KEY for Groq) in .env.")
+    if settings.provider == "groq":
+        from langchain_groq import ChatGroq
+        model = ChatGroq(model=settings.model, api_key=key, temperature=0,
+                        timeout=settings.request_timeout, max_retries=0, max_tokens=settings.max_output_tokens)
+    else:
+        model = CompatibleChatModel(settings.base_url, key, settings.model,
+                                    settings.request_timeout, settings.max_output_tokens)
+    return PacedModel(model, settings.requests_per_minute, settings.rate_limit_retries, settings.max_wait_seconds)

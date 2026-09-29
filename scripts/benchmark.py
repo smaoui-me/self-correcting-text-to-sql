@@ -26,6 +26,7 @@ def main() -> None:
     cases = json.loads(dataset_path.read_text(encoding="utf-8"))
     records = []
     metadata = {"utc": datetime.now(timezone.utc).isoformat(), "model": settings.model,
+                "llm_configuration": settings.experiment_metadata(),
                 "python": platform.python_version(), "temperature": 0,
                 "database_sha256": hashlib.sha256(database.path.read_bytes()).hexdigest(),
                 "dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
