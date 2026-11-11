@@ -11,6 +11,12 @@ class QueryResult(TypedDict):
     rows: list[list[Any]]
 
 
+class SchemaChunk(TypedDict):
+    table: str
+    ddl: str
+    related_tables: list[str]
+
+
 class Database:
     def __init__(self, path: Path, max_rows: int = 1000, timeout: float = 2.0):
         self.path = Path(path).resolve()
@@ -35,6 +41,44 @@ class Database:
                 "AND name NOT LIKE 'sqlite_%' ORDER BY name"
             ).fetchall()
         return "\n\n".join(row[0] for row in rows if row[0])
+
+    def schema_chunks(self) -> list[SchemaChunk]:
+        """Return one retrievable document per table plus its FK neighbors."""
+        with closing(self.connect()) as connection:
+            rows = connection.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            ).fetchall()
+            table_names = {row[0] for row in rows}
+            related = {name: set() for name in table_names}
+            for name in table_names:
+                quoted = name.replace('"', '""')
+                for foreign_key in connection.execute(
+                    f'PRAGMA foreign_key_list("{quoted}")'
+                ).fetchall():
+                    target = foreign_key[2]
+                    if target in table_names:
+                        related[name].add(target)
+                        related[target].add(name)
+        return [
+            {"table": name, "ddl": ddl,
+             "related_tables": sorted(related[name], key=str.casefold)}
+            for name, ddl in rows if ddl
+        ]
+
+    def referenced_tables(self, sql: str) -> list[str]:
+        """Identify tables read by SQL without running the query itself."""
+        tables: set[str] = set()
+
+        def observe(action, arg1, arg2, database, trigger):
+            if action == sqlite3.SQLITE_READ and arg1:
+                tables.add(arg1)
+            return sqlite3.SQLITE_OK
+
+        with closing(self.connect()) as connection:
+            connection.set_authorizer(observe)
+            connection.execute("EXPLAIN " + sql).fetchall()
+        return sorted(tables, key=str.casefold)
 
     def execute(self, sql: str) -> QueryResult:
         if len(sql) > 20_000:

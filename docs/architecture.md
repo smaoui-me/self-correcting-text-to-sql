@@ -10,7 +10,10 @@ This document records the current implementation, its trade-offs, and capacity q
 flowchart LR
     U[CLI question] --> G[LangGraph workflow]
     B[Benchmark runner] --> G
-    DB[(Read-only Chinook SQLite)] -->|Schema DDL| G
+    DB[(Read-only SQLite)] -->|Table DDL and foreign keys| S[Schema selector]
+    U --> S
+    B --> S
+    S -->|Full or retrieved schema| G
     G -->|Question, schema, SQL errors| L[Configured model API]
     L -->|Generated or corrected SQL| G
     G -->|SQL through execution boundary| DB
@@ -49,6 +52,7 @@ flowchart TD
 | Orchestration | Typed state, transitions, bounded cycle | [src/agent/](src/agent/) |
 | Model integration | Configuration, timeout, transport retries | [src/config.py](src/config.py) |
 | Execution boundary | Read-only access, authorization, result and query limits | [src/database.py](src/database.py) |
+| Schema selection | Full, lexical, or embedding-ranked DDL with FK expansion | [src/schema_retrieval.py](src/schema_retrieval.py) |
 | Evaluation | Reference execution and result comparison | [src/evaluation.py](src/evaluation.py) |
 | Reporting | Recompute metrics and summarize saved reviews | [scripts/report_results.py](scripts/report_results.py) |
 
@@ -63,7 +67,7 @@ These decisions describe the implemented baseline. Revisit conditions identify e
 | Preserve Chinook's relational representation rather than denormalize into documents | Explicit keys and relationships expose joins and aggregation semantics, which are central to the experiment. | Schema interpretation and join selection remain model failure modes. Read-only access does not establish that imported data are valid. | The research question changes to document retrieval or another data model. |
 | Execution-error repair rather than an LLM-only critique | SQLite supplies a concrete error signal; reference-result evaluation measures whether the correction actually helps. | Executable semantic mistakes are invisible to runtime routing. | An independently evaluated semantic validator improves accuracy enough to justify its cost. |
 | Three execution attempts rather than unbounded repair | The cap bounds repeated SQL failures and associated model calls. | Some recoverable cases may terminate early. The threshold is a baseline parameter, not an experimentally established optimum. | An attempt-budget ablation quantifies marginal recovery versus latency and cost. |
-| Full schema prompts rather than schema retrieval | The fixed Chinook schema can be supplied directly, avoiding retrieval as a confounding variable. | Repeated schema tokens add overhead; large schemas may exceed a practical prompt budget. | Larger-schema experiments establish retrieval recall and end-to-end correctness. |
+| Full schema as the default, with optional schema retrieval | The fixed Chinook schema fits in the prompt and provides a zero-retrieval-loss control. Lexical and embedding strategies make larger-schema experiments possible. | Retrieval reduces context only by introducing a new failure mode: required tables or join paths can be omitted. | A larger-schema end-to-end experiment shows equal accuracy with materially lower token use or latency. |
 | Serial execution without Redis or a job queue | A sequential baseline avoids shared scheduling and cache effects during initial experiments. | No global admission control, shared quota coordination, or horizontal scheduling. | A service workload and provider-budget model are defined. |
 | Local JSON artifacts rather than a results service | Saved attempts and metadata support inspection without another service. | Entire accumulated reports are rewritten after each case; storage and concurrency are limited. | Experiment volume or concurrent writers require append-only records or transactional persistence. |
 
@@ -74,6 +78,7 @@ These decisions describe the implemented baseline. Revisit conditions identify e
 | Invalid SQL or schema reference | SQLite traceback feeds bounded correction. | Repeated corrections may fail or alter the intended meaning. |
 | Executable but incorrect SQL | Execution succeeds and the formatter runs. | Only offline reference comparison detects the mismatch. |
 | Ambiguous or unsupported question | Follows the same generation path. | No dedicated clarification stage or explicit answerability decision. |
+| Schema retrieval miss | Gold-table recall is reported offline; execution may enter repair if a missing table produces invalid SQL. | The graph cannot recover a table that was absent from every generation and repair prompt. |
 | Provider timeout, rate limit, or outage | Client timeout defaults to 30 seconds; HTTP 429 retries and pacing are configurable and bounded. Generation/repair failures terminate. | This is not a whole-request deadline. Transport retries and graph retries can amplify load; SDK retries are disabled in configured clients. |
 | Large result or expensive query | Two-second cooperative SQLite deadline, 20,000-character SQL limit, and 1,000-row result cap. | Row count is not a byte limit; large cells and intermediate operations can still consume memory. |
 | Formatting failure or inaccurate prose | Provider failure falls back to a result preview; normal formatting sees at most 50 rows. | Generated explanations can misstate values; their faithfulness is not execution-scored. |

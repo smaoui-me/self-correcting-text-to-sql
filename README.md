@@ -7,12 +7,60 @@ The repository includes a Docker runtime, a 60-question evaluation dataset, auto
 - **Query workflow:** SQL generation, read-only execution, and up to two correction attempts.
 - **Evaluation:** Result comparison against reference SQL, with separate review criteria for ambiguous and unsupported requests.
 - **Reporting:** Per-attempt SQL, errors, timing, and category-level metrics in JSON and Markdown.
+- **Schema context experiments:** Full-schema, lexical retrieval, and embedding retrieval with gold-table recall measurements.
+
+## Problem
+
+Relational databases answer precise questions, but using them normally requires knowledge of the schema and SQL. A language model can translate a natural-language question into SQL, yet a plausible response may reference nonexistent columns, contain invalid syntax, answer a different question, or fail because the model provider is unavailable. Successful execution alone therefore does not establish that an answer is correct.
+
+This project studies whether a bounded, observable workflow can make that translation more dependable. It combines schema-aware generation, read-only execution, database-error feedback, limited repair attempts, and result-based evaluation. The target outcome is a system that can answer supported analytical questions while exposing failures as data that can be measured and improved.
+
+The current scope is a reproducible experiment on the fixed Chinook schema. It does not claim correctness on arbitrary databases, and it does not yet reliably clarify ambiguous questions or reject every question that the available data cannot answer.
+
+## How the solution is validated
+
+Validation happens at four separate levels:
+
+1. **Software behavior:** Offline tests use scripted model responses to verify graph routing, retry limits, read-only SQL controls, result comparison, provider handling, and report generation without depending on a live API.
+2. **SQL correctness:** For 36 questions, the evaluator executes both generated and reference SQL against the same checksum-identified database. It compares complete result values, row multiplicity, and ordering when the question requires it. This evaluates semantic results instead of SQL string similarity.
+3. **Language robustness:** Each of 12 query intents has precise, conversational, and noisy wording. Category scores show whether surface phrasing changes the result.
+4. **Operational behavior:** Reports record provider errors, HTTP attempts, recovered rate limits, latency, retries, and token usage. Another 24 cases isolate ambiguity, missing context, unavailable data, conflicting instructions, and the read-only boundary for rubric-based review.
+
+Two complete live runs using `openai/gpt-oss-120b` through Groq produced **71 correct results from 72 scored prompts (98.6%)**. All **71 prompts that reached SQLite matched the reference result**; the remaining prompt ended during SQL generation after exhausting its HTTP 429 retry budget. These results demonstrate strong execution accuracy on this development dataset, while also showing that provider throttling is a material reliability bottleneck.
+
+This evidence has clear limits: the query families are development data, the paraphrases are correlated, behavioral reviews are still pending, and no scored SQL case initially failed during these runs. Consequently, generalization, natural-language answer faithfulness, and the benefit of self-correction remain unproven. See the [evaluation record](docs/evaluation.md) for the run configuration, measurements, and interpretation.
 
 ## Provider and model configuration
 
 Groq is the reference setup, not a required provider. Use `LLM_PROVIDER=compatible`, `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` for a supported chat-completions endpoint. Native Groq configuration and legacy `GROQ_*` variables remain supported. Other API formats require an adapter.
 
 Request pacing, retry budgets, timeouts, and output-token limits are configurable. HTTP 429 recovery respects server-directed waiting within a fixed budget. See [provider configuration and rate-limit policy](docs/providers.md) for examples and compatibility limits. Recorded benchmark results apply only to the model/provider used in that run; the saved second baseline used `openai/gpt-oss-120b` on Groq, not GPT OSS 20B.
+
+## Schema retrieval and embeddings
+
+The default `SCHEMA_STRATEGY=full` sends the complete SQLite schema. This remains the reference strategy for Chinook because its 11 tables fit comfortably in the prompt. For larger schemas, `lexical` ranks table-level DDL documents with BM25-style token scoring, while `embedding` ranks the same documents by vector similarity. Retrieved seed tables are expanded with direct foreign-key neighbors and shortest foreign-key paths so the model receives likely join tables.
+
+The default embedding backend, `hash`, is a deterministic dependency-free lexical vector baseline. It is useful for testing the retrieval pipeline but is **not a semantic neural embedding model**. Set `EMBEDDING_PROVIDER=compatible`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and `EMBEDDING_API_KEY` to evaluate a real OpenAI-compatible embeddings endpoint independently of the chat-model provider.
+
+Run the retrieval-only comparison without LLM calls:
+
+```powershell
+docker compose run --rm app -m scripts.benchmark_schema_retrieval `
+  --top-k 4 `
+  --output /app/results/schema-retrieval.json
+```
+
+This writes JSON case details and a Markdown summary. It measures gold-table recall, complete-recall rate, table/schema reduction, precision, and retrieval latency. Then run the existing end-to-end benchmark once per strategy to determine whether context reduction changes SQL accuracy, model tokens, or latency:
+
+```powershell
+$env:SCHEMA_STRATEGY = "lexical"
+$env:SCHEMA_TOP_K = "4"
+docker compose run --rm app -m scripts.benchmark_robustness `
+  --mode sql `
+  --output /app/results/lexical-top4.json
+```
+
+Repeat with `full` and `embedding`, keeping the database, question bank, LLM, temperature, and retry policy fixed. See [schema retrieval design and evaluation](docs/schema-retrieval.md) for the experiment protocol and initial retrieval results.
 
 ## Run with Docker
 
@@ -128,21 +176,24 @@ SQL scoring compares complete result values by column position, ignoring aliases
 
 ### Results
 
-A saved partial run on **2026-09-07** used **`openai/gpt-oss-120b`**, not the default Llama model. Its five completed questions were correct on the first attempt: **5/5 (100%)**. No initial SQL errors occurred, so correction effectiveness and retry latency are **unmeasured**.
+Two complete 60-case runs were recorded on **2026-09-28** and **2026-09-29** using **`openai/gpt-oss-120b` through Groq**. SQL accuracy was 36/36 and 35/36. The one unsuccessful scored prompt was a terminal provider rate-limit failure before SQL execution. Across both runs, generated SQL that reached the database was correct in 71/71 cases.
 
-This is a small partial run, not a result for the complete 12-question suite or 60-case bank. It does not establish model superiority or generalization. The [pilot analysis](docs/results/pilot.md) and [aggregate evidence](docs/results/pilot-evidence.json) record the observations. No completed 60-case evaluation is claimed.
+This is evidence for the fixed Chinook development benchmark under the recorded configuration. It does not establish model superiority or performance on unseen schemas. The [evaluation record](docs/evaluation.md) includes category results, provider telemetry, dataset and database hashes, and unresolved questions.
 
-Future results should identify model, dataset/database hashes, source version, selected cases, and repeated-run protocol.
+The offline schema-linking sweep shows why RAG is not automatically better. With foreign-key expansion, full-schema context retained every gold table. At top-k 4, lexical retrieval supplied 78.0% of schema characters but achieved complete gold-table recall on 94.4% of cases; the deterministic hashing-vector baseline supplied 75.1% and achieved 91.7%. Both reached 100% complete recall at top-k 6, but still supplied 92.0% and 90.2% of the small Chinook schema. Full-schema prompting therefore remains the justified Chinook default. Dense semantic embeddings and larger-schema end-to-end accuracy are pending experiments.
 
 ### Pending experiments
 
 | Experiment | Result | Artifact |
 | --- | --- | --- |
-| Complete 60-case baseline with reviewed behavioral outcomes | | |
-| Repeated-run variability by intent family and wording | | |
+| Two complete 60-case live runs | 71/72 scored prompts correct; 71/71 executed prompts correct | [Evaluation record](docs/evaluation.md) |
+| Human review of all 24 behavioral outcomes | | |
+| Deterministic repair fault injection | | |
+| Repeated-run variability with at least three runs per configuration | | |
 | No-repair versus error-feedback repair ablation | | |
 | Independent held-out intent families | | |
 | Natural-language answer faithfulness | | |
+| Dense semantic retrieval versus lexical and full schema on a larger database | | |
 
 ## Runtime constraints
 
@@ -178,8 +229,8 @@ Configured model clients now record transport attempt counts, recovered HTTP 429
 
 ## Planned work
 
-- Complete repeated evaluations across the question bank and review behavioral outcomes.
+- Add an answerability and clarification stage, then review the behavioral outcomes.
+- Add controlled first-attempt SQL failures so repair effectiveness can be measured.
 - Compare generation without repair, regeneration, and execution-feedback repair.
-- Add per-stage latency and token-usage measurements.
-- Implement and evaluate clarification for ambiguous questions.
+- Repeat each provider/model configuration at least three times and report variability.
 - Extend evaluation to held-out intent families and additional schemas.

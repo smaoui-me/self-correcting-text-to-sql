@@ -28,26 +28,50 @@ class Settings:
     max_wait_seconds: float = 120
     request_timeout: float = 30
     max_output_tokens: int = 2048
+    schema_strategy: str = "full"
+    schema_top_k: int = 4
+    embedding_provider: str = "hash"
+    embedding_base_url: str = ""
+    embedding_model: str = ""
+    embedding_timeout: float = 30
 
     def __post_init__(self):
         if self.provider not in {"groq", "compatible"}:
             raise ValueError("LLM_PROVIDER must be groq or compatible")
-        for value in (self.requests_per_minute, self.max_wait_seconds, self.request_timeout):
+        if self.schema_strategy not in {"full", "lexical", "embedding"}:
+            raise ValueError("SCHEMA_STRATEGY must be full, lexical, or embedding")
+        if self.embedding_provider not in {"hash", "compatible"}:
+            raise ValueError("EMBEDDING_PROVIDER must be hash or compatible")
+        for value in (self.requests_per_minute, self.max_wait_seconds, self.request_timeout,
+                      self.embedding_timeout):
             if not math.isfinite(value) or value < 0:
                 raise ValueError("Rate and timeout settings must be finite and nonnegative")
-        if self.request_timeout == 0 or self.max_output_tokens < 1 or not 0 <= self.rate_limit_retries <= 10:
+        if (self.request_timeout == 0 or self.embedding_timeout == 0 or self.schema_top_k < 1 or
+                self.max_output_tokens < 1 or not 0 <= self.rate_limit_retries <= 10):
             raise ValueError("Invalid timeout, token limit, or retry count (0-10)")
         if self.provider == "compatible":
             from urllib.parse import urlsplit
             url = urlsplit(self.base_url)
             if not self.model or url.scheme not in {"https", "http"} or not url.hostname or url.username or url.password or url.query or url.fragment:
                 raise ValueError("Compatible provider requires LLM_MODEL and an http(s) LLM_BASE_URL without credentials or query")
+        if self.schema_strategy == "embedding" and self.embedding_provider == "compatible":
+            from urllib.parse import urlsplit
+            url = urlsplit(self.embedding_base_url)
+            if (not self.embedding_model or url.scheme not in {"https", "http"} or
+                    not url.hostname or url.username or url.password or url.query or url.fragment):
+                raise ValueError("Compatible embeddings require EMBEDDING_MODEL and an http(s) EMBEDDING_BASE_URL")
 
     def experiment_metadata(self):
         return {"provider": self.provider, "endpoint": self.base_url or "https://api.groq.com",
                 "requests_per_minute": self.requests_per_minute,
                 "rate_limit_retries": self.rate_limit_retries, "max_wait_seconds": self.max_wait_seconds,
                 "request_timeout": self.request_timeout, "max_output_tokens": self.max_output_tokens}
+
+    def retrieval_metadata(self):
+        return {"strategy": self.schema_strategy, "top_k": self.schema_top_k,
+                "embedding_provider": self.embedding_provider if self.schema_strategy == "embedding" else None,
+                "embedding_model": (self.embedding_model or "hashing-lexical-v1")
+                if self.schema_strategy == "embedding" else None}
 
     @classmethod
     def load(cls) -> "Settings":
@@ -59,7 +83,10 @@ class Settings:
         return cls(path if path.is_absolute() else ROOT / path, model, provider,
                    os.getenv("LLM_BASE_URL", ""), float(os.getenv("LLM_REQUESTS_PER_MINUTE", "20")),
                    int(os.getenv("LLM_RATE_LIMIT_RETRIES", "3")), float(os.getenv("LLM_MAX_WAIT_SECONDS", "120")),
-                   float(os.getenv("LLM_TIMEOUT_SECONDS", "30")), int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2048")))
+                   float(os.getenv("LLM_TIMEOUT_SECONDS", "30")), int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2048")),
+                   os.getenv("SCHEMA_STRATEGY", "full") or "full", int(os.getenv("SCHEMA_TOP_K", "4")),
+                   os.getenv("EMBEDDING_PROVIDER", "hash") or "hash", os.getenv("EMBEDDING_BASE_URL", ""),
+                   os.getenv("EMBEDDING_MODEL", ""), float(os.getenv("EMBEDDING_TIMEOUT_SECONDS", "30")))
 
 
 def create_llm(settings: Settings):
@@ -75,3 +102,18 @@ def create_llm(settings: Settings):
         model = CompatibleChatModel(settings.base_url, key, settings.model,
                                     settings.request_timeout, settings.max_output_tokens)
     return PacedModel(model, settings.requests_per_minute, settings.rate_limit_retries, settings.max_wait_seconds)
+
+
+def create_schema_retriever(settings: Settings, database):
+    from src.schema_retrieval import CompatibleEmbedder, HashingEmbedder, SchemaRetriever
+    embedder = None
+    if settings.schema_strategy == "embedding":
+        if settings.embedding_provider == "hash":
+            embedder = HashingEmbedder()
+        else:
+            key = (os.getenv("EMBEDDING_API_KEY") or os.getenv("LLM_API_KEY") or "").strip()
+            if not key:
+                raise ValueError("Set EMBEDDING_API_KEY for compatible embedding retrieval")
+            embedder = CompatibleEmbedder(settings.embedding_base_url, key,
+                                           settings.embedding_model, settings.embedding_timeout)
+    return SchemaRetriever(database, settings.schema_strategy, settings.schema_top_k, embedder)

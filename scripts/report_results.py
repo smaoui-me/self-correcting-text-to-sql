@@ -7,6 +7,7 @@ from pathlib import Path
 from src.config import configure_console
 from src.evaluation import summarize
 from src.telemetry import summarize_calls, has_provider_error
+from src.schema_retrieval import summarize_retrieval
 
 
 def percentage(value):
@@ -21,6 +22,7 @@ def render_report(report):
     meta = report.get("metadata", {})
     provider_errors = Counter(r["llm_error"] for r in records if r.get("llm_error"))
     telemetry = summarize_calls(records)
+    retrieval = summarize_retrieval(records)
     attempted_sql_cases = sum(bool(r.get("attempts")) for r in sql)
     selected = meta.get("selected_case_ids")
     coverage = f"{len(records)}/{len(selected)} selected cases" if selected is not None else f"{len(records)} cases; planned run size not recorded"
@@ -65,6 +67,16 @@ def render_report(report):
     for category in sorted({r.get("category", "original") for r in sql}):
         group = summarize([r for r in sql if r.get("category", "original") == category])
         lines.append(f"| {category} | {group['queries']} | {percentage(group['first_try_accuracy'])} | {percentage(group['final_accuracy'])} |")
+    if retrieval:
+        lines += ["", "## Schema retrieval", "",
+                  f"- Strategy: `{retrieval['strategy']}`.",
+                  f"- Cases with retrieval records: {retrieval['cases']}.",
+                  "", "| Metric | Value |", "| --- | ---: |",
+                  f"| Mean gold-table recall | {percentage(retrieval['mean_table_recall'])} |",
+                  f"| Cases with complete gold-table recall | {percentage(retrieval['full_table_recall_rate'])} |",
+                  f"| Mean fraction of tables supplied | {percentage(retrieval['mean_table_fraction'])} |",
+                  f"| Mean fraction of schema characters supplied | {percentage(retrieval['mean_schema_character_fraction'])} |",
+                  f"| Mean retrieval latency | {retrieval['mean_retrieval_seconds']:.6f} s |"]
     lines += ["", "## Model-call telemetry", "",
               f"- Cases with telemetry: {telemetry['cases_recorded']}/{len(records)}.",
               f"- Cases with any recorded provider error (including formatting): {telemetry['provider_error_cases']}.",

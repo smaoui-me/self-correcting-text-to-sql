@@ -21,6 +21,15 @@ def test_safe_cte_and_schema(database):
     assert "REFERENCES" in database.schema()
 
 
+def test_schema_chunks_and_reference_discovery(database):
+    chunks = {chunk["table"]: chunk for chunk in database.schema_chunks()}
+    assert {"Customer", "Invoice", "InvoiceLine"} <= chunks.keys()
+    assert "Invoice" in chunks["Customer"]["related_tables"]
+    assert database.referenced_tables(
+        "SELECT c.CustomerId FROM Customer c JOIN Invoice i ON i.CustomerId=c.CustomerId"
+    ) == ["Customer", "Invoice"]
+
+
 def test_result_limit_is_error_not_silent_truncation(database):
     with pytest.raises(sqlite3.OperationalError, match="exceeds"):
         Database(database.path, max_rows=1).execute("SELECT * FROM Customer")

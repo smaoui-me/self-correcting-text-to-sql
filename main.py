@@ -4,7 +4,7 @@ import logging
 
 from src.agent.graph import build_graph
 from src.agent.state import initial_state
-from src.config import Settings, configure_console, create_llm
+from src.config import Settings, configure_console, create_llm, create_schema_retriever
 from src.database import Database
 
 
@@ -18,7 +18,7 @@ def main() -> int:
         settings = Settings.load()
         database = Database(settings.database_path)
         graph = build_graph(database, create_llm(settings))
-        schema = database.schema()
+        retriever = create_schema_retriever(settings, database)
         while True:
             question = args.question if args.question is not None else input("\nAsk about Chinook (quit to exit): ")
             if question.strip().lower() in {"quit", "exit"}:
@@ -27,7 +27,10 @@ def main() -> int:
                 if args.question is not None:
                     raise ValueError("Question must not be empty")
                 continue
-            for event in graph.stream(initial_state(question, schema),
+            selection = retriever.select(question)
+            print(f"[retrieve_schema] strategy={selection.strategy}; "
+                  f"tables={', '.join(selection.selected_tables)}")
+            for event in graph.stream(initial_state(question, selection.schema),
                                       config={"recursion_limit": 20}, stream_mode="updates"):
                 for node, update in event.items():
                     print(f"[{node}]")

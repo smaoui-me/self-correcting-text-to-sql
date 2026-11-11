@@ -39,7 +39,8 @@ class AgentNodes:
 
     def sql_prompt(self) -> str:
         return (
-            "You write SQLite SELECT queries for Chinook. Return exactly one SQL statement, "
+            "You write SQLite SELECT queries for the database described by the provided schema. "
+            "Return exactly one SQL statement, "
             "without prose or markdown. Use only the provided schema and explicit joins. "
             "Follow the question's ordering and requested output columns. Add deterministic "
             "tie breakers for rankings. Do not invent columns. Never change the database. "

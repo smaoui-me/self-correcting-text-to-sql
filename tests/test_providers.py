@@ -112,7 +112,9 @@ def test_settings_legacy_and_generic(monkeypatch):
 
 @pytest.mark.parametrize("changes", [{"requests_per_minute": -1}, {"requests_per_minute": float('nan')},
     {"rate_limit_retries": 11}, {"request_timeout": 0}, {"provider": "invalid"},
-    {"provider": "compatible", "base_url": "https://secret:password@example.test"}])
+    {"provider": "compatible", "base_url": "https://secret:password@example.test"},
+    {"schema_strategy": "invalid"}, {"schema_top_k": 0},
+    {"schema_strategy": "embedding", "embedding_provider": "compatible"}])
 def test_invalid_configuration(changes):
     with pytest.raises(ValueError):
         Settings(Path("chinook.db"), **changes)
