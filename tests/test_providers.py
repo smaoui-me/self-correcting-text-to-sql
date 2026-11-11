@@ -114,7 +114,10 @@ def test_settings_legacy_and_generic(monkeypatch):
     {"rate_limit_retries": 11}, {"request_timeout": 0}, {"provider": "invalid"},
     {"provider": "compatible", "base_url": "https://secret:password@example.test"},
     {"schema_strategy": "invalid"}, {"schema_top_k": 0},
-    {"schema_strategy": "embedding", "embedding_provider": "compatible"}])
+    {"schema_strategy": "embedding", "embedding_provider": "compatible"},
+    {"database_path": Path("same.sqlite3"), "cache_path": Path("same.sqlite3")}])
 def test_invalid_configuration(changes):
     with pytest.raises(ValueError):
-        Settings(Path("chinook.db"), **changes)
+        options = changes.copy()
+        database_path = options.pop("database_path", Path("chinook.db"))
+        Settings(database_path, **options)

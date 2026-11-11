@@ -85,7 +85,7 @@ def arrow(x1, y1, x2, y2, label=None, label_x=None, label_y=None):
 def render_system_overview() -> str:
     svg = header(
         1280, 720, "Self-correcting text-to-SQL architecture",
-        "A question passes through schema selection, a bounded LangGraph agent, read-only SQLite, and an independent evaluator.",
+        "A question checks an accepted-answer cache before schema selection, a bounded LangGraph agent, read-only SQLite, and an independent evaluator.",
     )
     svg += [
         text(40, 48, "Self-Correcting Text-to-SQL", 28, weight=700),
@@ -94,6 +94,10 @@ def render_system_overview() -> str:
         text(115, 183, "Natural-language", 15, weight=700, anchor="middle"),
         text(115, 207, "question", 15, weight=700, anchor="middle"),
         text(115, 227, "CLI or benchmark", 12, COLORS["muted"], anchor="middle"),
+        rounded_box(40, 300, 150, 92, COLORS["blue_light"], COLORS["blue"]),
+        text(115, 329, "Accepted-answer", 14, weight=700, anchor="middle"),
+        text(115, 349, "cache", 14, weight=700, anchor="middle"),
+        text(115, 374, "question + DB hash", 11, COLORS["muted"], anchor="middle"),
         rounded_box(245, 118, 220, 158, COLORS["blue_light"], COLORS["blue"]),
         text(355, 151, "Schema selector", 18, weight=700, anchor="middle"),
         multiline(270, 180, ["Full schema", "BM25-style lexical", "Embedding similarity", "FK neighbor/path expansion"], 13, COLORS["ink"], gap=21),
@@ -111,7 +115,11 @@ def render_system_overview() -> str:
         rounded_box(560, 382, 132, 62, COLORS["green_light"], COLORS["green"], 10, False),
         text(626, 409, "Format answer", 14, weight=700, anchor="middle"),
         text(626, 428, "bounded preview", 11, COLORS["muted"], anchor="middle"),
-        arrow(190, 196, 245, 196),
+        arrow(115, 242, 115, 300, "lookup", 147, 274),
+        '<path d="M 190 340 C 224 340, 218 196, 245 196" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>',
+        text(216, 274, "miss", 12, COLORS["muted"], 600, "middle"),
+        '<path d="M 190 366 C 405 506, 790 505, 980 452" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>',
+        text(395, 483, "accepted hit: no model or embedding call", 12, COLORS["blue"], 600, "middle"),
         arrow(465, 196, 560, 189, "question + DDL", 510, 178),
         arrow(692, 189, 748, 189),
         arrow(814, 220, 814, 278, "SQLite error", 856, 252),
@@ -142,7 +150,7 @@ def render_system_overview() -> str:
         arrow(465, 601, 520, 601),
         arrow(780, 601, 840, 601),
         '<path d="M 814 472 C 814 505, 760 518, 740 532" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>',
-        text(40, 698, "Runtime and evaluation are separated: reference answers never influence generation.", 13, COLORS["muted"]),
+        text(40, 698, "Only explicit acceptance populates the cache; benchmarks bypass it.", 13, COLORS["muted"]),
         "</svg>",
     ]
     return "\n".join(svg)
@@ -287,7 +295,7 @@ def main() -> None:
         if not path.exists() or path.read_text(encoding="utf-8") != content:
             changed.append(path)
             if not args.check:
-                path.write_text(content, encoding="utf-8")
+                path.write_text(content, encoding="utf-8", newline="\n")
     if args.check and changed:
         names = ", ".join(str(path.relative_to(ROOT)) for path in changed)
         raise SystemExit(f"Documentation graphics are stale: {names}")

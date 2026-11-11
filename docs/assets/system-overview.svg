@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
 <title id="title">Self-correcting text-to-SQL architecture</title>
-<desc id="desc">A question passes through schema selection, a bounded LangGraph agent, read-only SQLite, and an independent evaluator.</desc>
+<desc id="desc">A question checks an accepted-answer cache before schema selection, a bounded LangGraph agent, read-only SQLite, and an independent evaluator.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
 <path d="M 0 0 L 10 5 L 0 10 z" fill="#A8B3C7"/>
@@ -16,6 +16,10 @@
 <text x="115" y="183" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#172033">Natural-language</text>
 <text x="115" y="207" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#172033">question</text>
 <text x="115" y="227" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#556176">CLI or benchmark</text>
+<rect x="40" y="300" width="150" height="92" rx="14" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="115" y="329" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">Accepted-answer</text>
+<text x="115" y="349" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">cache</text>
+<text x="115" y="374" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#556176">question + DB hash</text>
 <rect x="245" y="118" width="220" height="158" rx="14" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
 <text x="355" y="151" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#172033">Schema selector</text>
 <text x="270" y="180" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#172033"><tspan x="270" dy="0">Full schema</tspan><tspan x="270" dy="21">BM25-style lexical</tspan><tspan x="270" dy="21">Embedding similarity</tspan><tspan x="270" dy="21">FK neighbor/path expansion</tspan></text>
@@ -33,7 +37,11 @@
 <rect x="560" y="382" width="132" height="62" rx="10" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5"/>
 <text x="626" y="409" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">Format answer</text>
 <text x="626" y="428" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#556176">bounded preview</text>
-<path d="M 190 196 L 245 196" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 115 242 L 115 300" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="147" y="274" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">lookup</text>
+<path d="M 190 340 C 224 340, 218 196, 245 196" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="216" y="274" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">miss</text>
+<path d="M 190 366 C 405 506, 790 505, 980 452" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="395" y="483" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#2563EB">accepted hit: no model or embedding call</text>
 <path d="M 465 196 L 560 189" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="510" y="178" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">question + DDL</text>
 <path d="M 692 189 L 748 189" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
 <path d="M 814 220 L 814 278" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="856" y="252" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">SQLite error</text>
@@ -64,5 +72,5 @@
 <path d="M 465 601 L 520 601" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
 <path d="M 780 601 L 840 601" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
 <path d="M 814 472 C 814 505, 760 518, 740 532" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="40" y="698" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176">Runtime and evaluation are separated: reference answers never influence generation.</text>
+<text x="40" y="698" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176">Only explicit acceptance populates the cache; benchmarks bypass it.</text>
 </svg>

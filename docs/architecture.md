@@ -8,11 +8,11 @@ This document records the current implementation, its trade-offs, and capacity q
 
 ```mermaid
 flowchart LR
-    U[CLI question] --> G[LangGraph workflow]
-    B[Benchmark runner] --> G
+    U[CLI question] --> C{Accepted cache?}
+    C -->|hit| A[Cached answer]
+    C -->|miss| S
+    B[Benchmark runner] --> S
     DB[(Read-only SQLite)] -->|Table DDL and foreign keys| S[Schema selector]
-    U --> S
-    B --> S
     S -->|Full or retrieved schema| G
     G -->|Question, schema, SQL errors| L[Configured model API]
     L -->|Generated or corrected SQL| G
@@ -49,6 +49,7 @@ flowchart TD
 | Component | Responsibility | Implementation |
 | --- | --- | --- |
 | Entrypoints | Interactive queries and sequential experiment runs | [main.py](main.py), [benchmark runner](scripts/benchmark_robustness.py) |
+| Accepted-answer cache | Reuse explicitly approved answers for the same question and database content | [src/accepted_cache.py](src/accepted_cache.py) |
 | Orchestration | Typed state, transitions, bounded cycle | [src/agent/](src/agent/) |
 | Model integration | Configuration, timeout, transport retries | [src/config.py](src/config.py) |
 | Execution boundary | Read-only access, authorization, result and query limits | [src/database.py](src/database.py) |
@@ -79,6 +80,7 @@ These decisions describe the implemented baseline. Revisit conditions identify e
 | Executable but incorrect SQL | Execution succeeds and the formatter runs. | Only offline reference comparison detects the mismatch. |
 | Ambiguous or unsupported question | Follows the same generation path. | No dedicated clarification stage or explicit answerability decision. |
 | Schema retrieval miss | Gold-table recall is reported offline; execution may enter repair if a missing table produces invalid SQL. | The graph cannot recover a table that was absent from every generation and repair prompt. |
+| Stale or inappropriate cache entry | Database SHA-256 isolates changed database files; only explicit acceptance writes entries. `--refresh` bypasses a hit. | A user can accept a semantically wrong answer, and external facts can become stale even if the database file is unchanged. |
 | Provider timeout, rate limit, or outage | Client timeout defaults to 30 seconds; HTTP 429 retries and pacing are configurable and bounded. Generation/repair failures terminate. | This is not a whole-request deadline. Transport retries and graph retries can amplify load; SDK retries are disabled in configured clients. |
 | Large result or expensive query | Two-second cooperative SQLite deadline, 20,000-character SQL limit, and 1,000-row result cap. | Row count is not a byte limit; large cells and intermediate operations can still consume memory. |
 | Formatting failure or inaccurate prose | Provider failure falls back to a result preview; normal formatting sees at most 50 rows. | Generated explanations can misstate values; their faithfulness is not execution-scored. |

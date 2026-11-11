@@ -34,8 +34,12 @@ class Settings:
     embedding_base_url: str = ""
     embedding_model: str = ""
     embedding_timeout: float = 30
+    cache_enabled: bool = True
+    cache_path: Path = ROOT / "results" / "accepted-answers.sqlite3"
 
     def __post_init__(self):
+        if self.cache_enabled and Path(self.database_path).resolve() == Path(self.cache_path).resolve():
+            raise ValueError("CACHE_PATH must differ from DATABASE_PATH")
         if self.provider not in {"groq", "compatible"}:
             raise ValueError("LLM_PROVIDER must be groq or compatible")
         if self.schema_strategy not in {"full", "lexical", "embedding"}:
@@ -77,16 +81,32 @@ class Settings:
     def load(cls) -> "Settings":
         load_dotenv(ROOT / ".env")
         path = Path(os.getenv("DATABASE_PATH", "chinook.db"))
+        cache_path = Path(os.getenv("CACHE_PATH", "results/accepted-answers.sqlite3"))
         provider = os.getenv("LLM_PROVIDER", "groq") or "groq"
         fallback_model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant") if provider == "groq" else ""
         model = os.getenv("LLM_MODEL") or fallback_model
-        return cls(path if path.is_absolute() else ROOT / path, model, provider,
-                   os.getenv("LLM_BASE_URL", ""), float(os.getenv("LLM_REQUESTS_PER_MINUTE", "20")),
-                   int(os.getenv("LLM_RATE_LIMIT_RETRIES", "3")), float(os.getenv("LLM_MAX_WAIT_SECONDS", "120")),
-                   float(os.getenv("LLM_TIMEOUT_SECONDS", "30")), int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2048")),
-                   os.getenv("SCHEMA_STRATEGY", "full") or "full", int(os.getenv("SCHEMA_TOP_K", "4")),
-                   os.getenv("EMBEDDING_PROVIDER", "hash") or "hash", os.getenv("EMBEDDING_BASE_URL", ""),
-                   os.getenv("EMBEDDING_MODEL", ""), float(os.getenv("EMBEDDING_TIMEOUT_SECONDS", "30")))
+        cache_value = os.getenv("CACHE_ENABLED", "true").strip().casefold()
+        if cache_value not in {"true", "false", "1", "0", "yes", "no"}:
+            raise ValueError("CACHE_ENABLED must be true or false")
+        return cls(
+            database_path=path if path.is_absolute() else ROOT / path,
+            model=model,
+            provider=provider,
+            base_url=os.getenv("LLM_BASE_URL", ""),
+            requests_per_minute=float(os.getenv("LLM_REQUESTS_PER_MINUTE", "20")),
+            rate_limit_retries=int(os.getenv("LLM_RATE_LIMIT_RETRIES", "3")),
+            max_wait_seconds=float(os.getenv("LLM_MAX_WAIT_SECONDS", "120")),
+            request_timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "30")),
+            max_output_tokens=int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2048")),
+            schema_strategy=os.getenv("SCHEMA_STRATEGY", "full") or "full",
+            schema_top_k=int(os.getenv("SCHEMA_TOP_K", "4")),
+            embedding_provider=os.getenv("EMBEDDING_PROVIDER", "hash") or "hash",
+            embedding_base_url=os.getenv("EMBEDDING_BASE_URL", ""),
+            embedding_model=os.getenv("EMBEDDING_MODEL", ""),
+            embedding_timeout=float(os.getenv("EMBEDDING_TIMEOUT_SECONDS", "30")),
+            cache_enabled=cache_value in {"true", "1", "yes"},
+            cache_path=cache_path if cache_path.is_absolute() else ROOT / cache_path,
+        )
 
 
 def create_llm(settings: Settings):

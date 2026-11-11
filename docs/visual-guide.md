@@ -6,7 +6,7 @@ This guide shows how runtime behavior, schema retrieval, and evaluation fit toge
 
 ![System overview showing schema selection, the LangGraph correction cycle, model and database boundaries, and deterministic evaluation](assets/system-overview.svg)
 
-The runtime receives only the question and selected schema. Reference SQL stays in the evaluator and cannot influence generation. The model proposes SQL and formats successful results; SQLite supplies execution results and concrete repair errors.
+The CLI first checks an accepted-answer cache keyed by the normalized question and database content hash. A hit returns before model or embedding clients are created. A miss continues through schema selection and LangGraph. Reference SQL stays in the evaluator and cannot influence generation. Only explicit user acceptance writes the cache, and benchmark runners bypass it.
 
 ## LangGraph routing
 

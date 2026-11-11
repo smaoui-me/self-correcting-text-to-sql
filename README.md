@@ -99,6 +99,26 @@ docker compose run --rm app
 
 The terminal shows node transitions, generated SQL, execution errors, and the final answer. Type `quit` to exit. This is a containerized CLI application, with no web server.
 
+### Reuse an accepted answer
+
+Cache a successful one-shot answer when explicitly opting in:
+
+```powershell
+docker compose run --rm app main.py `
+  --question "Which 5 customers spent the most?" `
+  --accept
+```
+
+Repeating the same question returns `[cache_hit]` before chat or embedding clients are created:
+
+```powershell
+docker compose run --rm app main.py --question "Which 5 customers spent the most?"
+```
+
+In interactive mode, type `accept` immediately after a successful live answer. Use `--refresh` to bypass an existing entry and `--refresh --accept` to replace it. Use `--no-cache` for a live request without reading or writing the cache.
+
+The persistent cache defaults to `results/accepted-answers.sqlite3`. Keys contain the Unicode- and whitespace-normalized question plus the database SHA-256; letter case is preserved because it may be part of a data value. Only successful executions can be accepted, but execution alone does not prove semantic correctness, so entries are never created automatically. Benchmark runners do not read this cache. Cached questions, SQL, results, and answers remain local under the Git-ignored `results/` directory.
+
 ### Run the question bank
 
 Preview all 60 questions without API calls:
