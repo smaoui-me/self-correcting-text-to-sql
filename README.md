@@ -9,6 +9,10 @@ The repository includes a Docker runtime, a 60-question evaluation dataset, auto
 - **Reporting:** Per-attempt SQL, errors, timing, and category-level metrics in JSON and Markdown.
 - **Schema context experiments:** Full-schema, lexical retrieval, and embedding retrieval with gold-table recall measurements.
 
+![Architecture overview showing schema selection, the LangGraph correction cycle, read-only execution, and independent evaluation](docs/assets/system-overview.svg)
+
+See the [visual guide](docs/visual-guide.md) for the state machine, schema-retrieval pipeline, evaluation layers, and measured retrieval trade-off.
+
 ## Problem
 
 Relational databases answer precise questions, but using them normally requires knowledge of the schema and SQL. A language model can translate a natural-language question into SQL, yet a plausible response may reference nonexistent columns, contain invalid syntax, answer a different question, or fail because the model provider is unavailable. Successful execution alone therefore does not establish that an answer is correct.
@@ -26,6 +30,8 @@ Validation happens at four separate levels:
 3. **Language robustness:** Each of 12 query intents has precise, conversational, and noisy wording. Category scores show whether surface phrasing changes the result.
 4. **Operational behavior:** Reports record provider errors, HTTP attempts, recovered rate limits, latency, retries, and token usage. Another 24 cases isolate ambiguity, missing context, unavailable data, conflicting instructions, and the read-only boundary for rubric-based review.
 
+![Evaluation layers separating offline tests, retrieval coverage, live SQL accuracy, and behavioral review](docs/assets/evaluation-layers.svg)
+
 Two complete live runs using `openai/gpt-oss-120b` through Groq produced **71 correct results from 72 scored prompts (98.6%)**. All **71 prompts that reached SQLite matched the reference result**; the remaining prompt ended during SQL generation after exhausting its HTTP 429 retry budget. These results demonstrate strong execution accuracy on this development dataset, while also showing that provider throttling is a material reliability bottleneck.
 
 This evidence has clear limits: the query families are development data, the paraphrases are correlated, behavioral reviews are still pending, and no scored SQL case initially failed during these runs. Consequently, generalization, natural-language answer faithfulness, and the benefit of self-correction remain unproven. See the [evaluation record](docs/evaluation.md) for the run configuration, measurements, and interpretation.
@@ -41,6 +47,8 @@ Request pacing, retry budgets, timeouts, and output-token limits are configurabl
 The default `SCHEMA_STRATEGY=full` sends the complete SQLite schema. This remains the reference strategy for Chinook because its 11 tables fit comfortably in the prompt. For larger schemas, `lexical` ranks table-level DDL documents with BM25-style token scoring, while `embedding` ranks the same documents by vector similarity. Retrieved seed tables are expanded with direct foreign-key neighbors and shortest foreign-key paths so the model receives likely join tables.
 
 The default embedding backend, `hash`, is a deterministic dependency-free lexical vector baseline. It is useful for testing the retrieval pipeline but is **not a semantic neural embedding model**. Set `EMBEDDING_PROVIDER=compatible`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and `EMBEDDING_API_KEY` to evaluate a real OpenAI-compatible embeddings endpoint independently of the chat-model provider.
+
+![Schema retrieval trade-off showing that complete recall requires most of the Chinook schema](docs/assets/schema-retrieval-tradeoff.svg)
 
 Run the retrieval-only comparison without LLM calls:
 
@@ -138,21 +146,22 @@ Tests use scripted model replies, a small relational fixture, and the bundled Ch
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Q[Question] --> G[Generate SQL]
-    G --> E[Execute against SQLite]
-    E -->|Execution error| C[Correct SQL]
-    C -->|Within retry limit| E
-    E -->|Rows| F[Format answer]
-    E -->|Retry limit reached| X[Failure response]
-    F --> A[Answer]
+stateDiagram-v2
+    [*] --> GenerateSQL
+    GenerateSQL --> ExecuteSQL
+    ExecuteSQL --> FormatResponse: successful rows
+    ExecuteSQL --> SelfCorrect: SQLite error and retry_count < 3
+    SelfCorrect --> ExecuteSQL: corrected SQL
+    ExecuteSQL --> GracefulFailure: retry limit or provider error
+    FormatResponse --> [*]
+    GracefulFailure --> [*]
 ```
 
 LangGraph controls the workflow. The configured model handles SQL generation, correction, and response formatting. SQLite provides the schema, query results, and execution feedback.
 
 The current application runs as a CLI, and benchmark cases execute sequentially. A query that executes successfully but answers the wrong question does not trigger correction; reference-result evaluation identifies that error after the run.
 
-See [architecture and design decisions](docs/architecture.md) for the detailed data flow, technical trade-offs, failure modes, and capacity analysis. [Implementation notes](docs/walkthrough.md) describe state and execution contracts.
+See the [visual guide](docs/visual-guide.md) for the routing and evaluation diagrams. [Architecture and design decisions](docs/architecture.md) records technical trade-offs, failure modes, and capacity analysis. [Implementation notes](docs/walkthrough.md) describe state and execution contracts.
 
 ## Evaluation
 

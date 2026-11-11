@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-labelledby="title desc">
+<title id="title">Evaluation layers</title>
+<desc id="desc">Four complementary layers test deterministic software, schema retrieval, live SQL results, and behavioral responses.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#A8B3C7"/>
+</marker>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#172033" flood-opacity="0.12"/>
+</filter>
+</defs>
+<rect width="1280" height="560" fill="#F5F7FB"/>
+<text x="40" y="48" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="#172033">How the project establishes evidence</text>
+<text x="40" y="76" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#556176">Each layer answers a different question; no single percentage proves the whole system.</text>
+<rect x="40" y="120" width="270" height="340" rx="14" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
+<circle cx="76" cy="158" r="20" fill="#2563EB"/>
+<text x="76" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">1</text>
+<text x="108" y="164" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Offline software tests</text>
+<text x="64" y="215" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#172033"><tspan x="64" dy="0">162 deterministic tests</tspan><tspan x="64" dy="28">routing, safety, scoring</tspan><tspan x="64" dy="28">provider and telemetry contracts</tspan></text>
+<line x1="64" y1="315" x2="286" y2="315" stroke="#2563EB" stroke-opacity="0.35"/>
+<text x="64" y="352" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#2563EB"><tspan x="64" dy="0">Does the software behave as specified?</tspan></text>
+<text x="64" y="402" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#556176"><tspan x="64" dy="0">Does not prove</tspan><tspan x="64" dy="18">the next layer.</tspan></text>
+<rect x="350" y="120" width="270" height="340" rx="14" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5" filter="url(#shadow)"/>
+<circle cx="386" cy="158" r="20" fill="#7C3AED"/>
+<text x="386" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">2</text>
+<text x="418" y="164" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Schema retrieval</text>
+<text x="374" y="215" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#172033"><tspan x="374" dy="0">36 reference queries</tspan><tspan x="374" dy="28">gold-table recall</tspan><tspan x="374" dy="28">context size and latency</tspan></text>
+<line x1="374" y1="315" x2="596" y2="315" stroke="#7C3AED" stroke-opacity="0.35"/>
+<text x="374" y="352" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7C3AED"><tspan x="374" dy="0">Was enough schema supplied?</tspan></text>
+<text x="374" y="402" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#556176"><tspan x="374" dy="0">Does not prove</tspan><tspan x="374" dy="18">the next layer.</tspan></text>
+<rect x="660" y="120" width="270" height="340" rx="14" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5" filter="url(#shadow)"/>
+<circle cx="696" cy="158" r="20" fill="#15803D"/>
+<text x="696" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">3</text>
+<text x="728" y="164" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Live SQL evaluation</text>
+<text x="684" y="215" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#172033"><tspan x="684" dy="0">36 scored prompts</tspan><tspan x="684" dy="28">result equivalence</tspan><tspan x="684" dy="28">retries, tokens, 429s</tspan></text>
+<line x1="684" y1="315" x2="906" y2="315" stroke="#15803D" stroke-opacity="0.35"/>
+<text x="684" y="352" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#15803D"><tspan x="684" dy="0">Did the generated SQL return the answer?</tspan></text>
+<text x="684" y="402" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#556176"><tspan x="684" dy="0">Does not prove</tspan><tspan x="684" dy="18">the next layer.</tspan></text>
+<rect x="970" y="120" width="270" height="340" rx="14" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5" filter="url(#shadow)"/>
+<circle cx="1006" cy="158" r="20" fill="#B45309"/>
+<text x="1006" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">4</text>
+<text x="1038" y="164" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Behavioral review</text>
+<text x="994" y="215" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#172033"><tspan x="994" dy="0">24 diagnostic prompts</tspan><tspan x="994" dy="28">ambiguity and missing data</tspan><tspan x="994" dy="28">read-only boundaries</tspan></text>
+<line x1="994" y1="315" x2="1216" y2="315" stroke="#B45309" stroke-opacity="0.35"/>
+<text x="994" y="352" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#B45309"><tspan x="994" dy="0">Did the response behave appropriately?</tspan></text>
+<text x="994" y="402" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#556176"><tspan x="994" dy="0">Does not prove</tspan><tspan x="994" dy="18">the next layer.</tspan></text>
+<path d="M 310 290 L 340 290" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 620 290 L 650 290" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 930 290 L 960 290" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="245" y="495" width="790" height="42" rx="10" fill="#FFFFFF" stroke="#A8B3C7" stroke-width="1.5"/>
+<text x="640" y="521" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#172033">Claim strength comes from the chain of evidence and its stated limitations.</text>
+</svg>

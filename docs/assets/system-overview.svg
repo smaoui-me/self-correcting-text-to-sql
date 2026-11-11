@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
+<title id="title">Self-correcting text-to-SQL architecture</title>
+<desc id="desc">A question passes through schema selection, a bounded LangGraph agent, read-only SQLite, and an independent evaluator.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#A8B3C7"/>
+</marker>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#172033" flood-opacity="0.12"/>
+</filter>
+</defs>
+<rect width="1280" height="720" fill="#F5F7FB"/>
+<text x="40" y="48" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="#172033">Self-Correcting Text-to-SQL</text>
+<text x="40" y="76" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#556176">Runtime workflow and independent evaluation boundary</text>
+<rect x="40" y="150" width="150" height="92" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="115" y="183" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#172033">Natural-language</text>
+<text x="115" y="207" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#172033">question</text>
+<text x="115" y="227" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#556176">CLI or benchmark</text>
+<rect x="245" y="118" width="220" height="158" rx="14" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="355" y="151" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#172033">Schema selector</text>
+<text x="270" y="180" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#172033"><tspan x="270" dy="0">Full schema</tspan><tspan x="270" dy="21">BM25-style lexical</tspan><tspan x="270" dy="21">Embedding similarity</tspan><tspan x="270" dy="21">FK neighbor/path expansion</tspan></text>
+<rect x="520" y="92" width="400" height="380" rx="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="720" y="126" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#172033">LangGraph bounded state machine</text>
+<rect x="560" y="158" width="132" height="62" rx="10" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5"/>
+<text x="626" y="185" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">Generate SQL</text>
+<text x="626" y="204" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#556176">temperature = 0</text>
+<rect x="748" y="158" width="132" height="62" rx="10" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5"/>
+<text x="814" y="185" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">Execute SQL</text>
+<text x="814" y="204" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#556176">read-only</text>
+<rect x="748" y="278" width="132" height="62" rx="10" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5"/>
+<text x="814" y="305" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">Self-correct</text>
+<text x="814" y="324" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#556176">max 2 repairs</text>
+<rect x="560" y="382" width="132" height="62" rx="10" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5"/>
+<text x="626" y="409" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#172033">Format answer</text>
+<text x="626" y="428" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#556176">bounded preview</text>
+<path d="M 190 196 L 245 196" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 465 196 L 560 189" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="510" y="178" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">question + DDL</text>
+<path d="M 692 189 L 748 189" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 814 220 L 814 278" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="856" y="252" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">SQLite error</text>
+<path d="M 748 309 L 692 309" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 692 309 C 610 309, 610 250, 626 220" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 748 205 L 692 382" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="712" y="286" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">rows</text>
+<rect x="980" y="104" width="250" height="104" rx="14" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="1105" y="139" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Configured model API</text>
+<text x="1105" y="166" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176"><tspan x="1105" dy="0">SQL generation</tspan><tspan x="1105" dy="19">repair and formatting</tspan></text>
+<rect x="980" y="252" width="250" height="104" rx="14" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="1105" y="287" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Read-only SQLite</text>
+<text x="1105" y="314" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176"><tspan x="1105" dy="0">authorizer + deadline</tspan><tspan x="1105" dy="19">row and statement limits</tspan></text>
+<path d="M 920 160 L 980 156" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="951" y="143" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">requests</text>
+<path d="M 920 281 L 980 304" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/><text x="950" y="274" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#556176">SQL</text>
+<rect x="980" y="408" width="250" height="72" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="1105" y="438" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Final answer</text>
+<text x="1105" y="460" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176">or explicit failure</text>
+<path d="M 692 413 L 980 444" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="245" y="548" width="220" height="106" rx="14" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="355" y="581" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Reference SQL</text>
+<text x="355" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176"><tspan x="355" dy="0">Evaluator only</tspan><tspan x="355" dy="19">never sent to the model</tspan></text>
+<rect x="520" y="532" width="260" height="136" rx="14" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="650" y="567" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Deterministic evaluator</text>
+<text x="650" y="596" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#172033"><tspan x="650" dy="0">Execute reference SQL</tspan><tspan x="650" dy="20">compare full result values</tspan><tspan x="650" dy="20">preserve duplicates + ordering</tspan></text>
+<rect x="840" y="548" width="220" height="106" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="950" y="581" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Experiment report</text>
+<text x="950" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176"><tspan x="950" dy="0">accuracy + retries</tspan><tspan x="950" dy="19">tokens + provider health</tspan></text>
+<path d="M 465 601 L 520 601" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 780 601 L 840 601" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 814 472 C 814 505, 760 518, 740 532" fill="none" stroke="#A8B3C7" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="40" y="698" text-anchor="start" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#556176">Runtime and evaluation are separated: reference answers never influence generation.</text>
+</svg>

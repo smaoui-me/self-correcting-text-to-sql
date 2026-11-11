@@ -1,0 +1,24 @@
+{
+  "description": "Chinook retrieval-only sweep over 36 scored questions after direct-neighbor and shortest-path foreign-key expansion.",
+  "database_sha256": "bdf635be69850bd3be09c9a2dbeef7ddfb80036bd3ef3381383cd03b61e4a61a",
+  "question_bank_sha256": "cf3339d4ba208a6e4559ea2e2fb0dda933bc156842ace143a73601ec6c4b350e",
+  "series": {
+    "lexical": [
+      {"top_k": 2, "complete_recall_percent": 83.3, "schema_characters_percent": 45.6},
+      {"top_k": 3, "complete_recall_percent": 88.9, "schema_characters_percent": 60.3},
+      {"top_k": 4, "complete_recall_percent": 94.4, "schema_characters_percent": 78.0},
+      {"top_k": 5, "complete_recall_percent": 94.4, "schema_characters_percent": 88.5},
+      {"top_k": 6, "complete_recall_percent": 100.0, "schema_characters_percent": 92.0}
+    ],
+    "hashing_vector": [
+      {"top_k": 2, "complete_recall_percent": 83.3, "schema_characters_percent": 49.1},
+      {"top_k": 3, "complete_recall_percent": 86.1, "schema_characters_percent": 64.8},
+      {"top_k": 4, "complete_recall_percent": 91.7, "schema_characters_percent": 75.1},
+      {"top_k": 5, "complete_recall_percent": 97.2, "schema_characters_percent": 85.0},
+      {"top_k": 6, "complete_recall_percent": 100.0, "schema_characters_percent": 90.2}
+    ],
+    "full_schema": [
+      {"top_k": null, "complete_recall_percent": 100.0, "schema_characters_percent": 100.0}
+    ]
+  }
+}
