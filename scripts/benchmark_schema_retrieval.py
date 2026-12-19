@@ -13,13 +13,14 @@ def render_markdown(report):
     lines = ["# Schema retrieval benchmark", "",
              f"- Database SHA-256: `{report['database_sha256']}`",
              f"- Question-bank SHA-256: `{report['bank_sha256']}`", "",
-             "| Strategy | Top k | Mean table recall | Complete recall | Mean precision | Tables supplied | Schema characters | Mean latency |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+             "| Strategy | Backend | Top k | Mean table recall | Complete recall | Mean precision | Tables supplied | Schema characters | Schema tokens | Index build | Mean query latency |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for item in report["comparison"]:
         lines.append(
-            f"| {item['strategy']} | {item['top_k']} | {item['mean_table_recall']:.1%} | "
+            f"| {item['strategy']} | {item['ranking_backend']} | {item['top_k']} | {item['mean_table_recall']:.1%} | "
             f"{item['complete_recall_rate']:.1%} | {item['mean_table_precision']:.1%} | "
             f"{item['mean_table_fraction']:.1%} | {item['mean_schema_character_fraction']:.1%} | "
+            f"{item['mean_schema_token_fraction']:.1%} | {item['index_build_seconds']:.6f} s | "
             f"{item['mean_retrieval_seconds']:.6f} s |"
         )
     lines += ["", "Gold tables are the tables read by the reference SQL. Complete recall means every gold table was supplied to generation. This retrieval-only benchmark makes no model calls and does not measure final SQL accuracy.", ""]
@@ -42,6 +43,7 @@ def evaluate(database, cases, retriever, top_k):
         records.append(record)
     return {
         "strategy": strategy,
+        "ranking_backend": records[0]["ranking_backend"],
         "embedding_model": retriever.embedder.name if retriever.embedder else None,
         "top_k": top_k,
         "cases": len(records),
@@ -50,6 +52,9 @@ def evaluate(database, cases, retriever, top_k):
         "mean_table_precision": sum(r["table_precision"] for r in records) / len(records),
         "mean_table_fraction": sum(len(r["selected_tables"]) / r["total_tables"] for r in records) / len(records),
         "mean_schema_character_fraction": sum(r["schema_characters"] / r["full_schema_characters"] for r in records) / len(records),
+        "mean_schema_token_fraction": sum(r["schema_tokens"] / r["full_schema_tokens"] for r in records) / len(records),
+        "schema_tokenizer": records[0]["schema_tokenizer"],
+        "index_build_seconds": records[0]["index_build_seconds"],
         "mean_retrieval_seconds": sum(r["retrieval_seconds"] for r in records) / len(records),
         "records": records,
     }
@@ -59,7 +64,8 @@ def main():
     configure_console()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bank", type=Path, default=ROOT / "benchmarks/question_bank.json")
-    parser.add_argument("--strategies", nargs="+", choices=["full", "lexical", "embedding"],
+    parser.add_argument("--strategies", nargs="+",
+                        choices=["full", "lexical", "embedding", "hash_vector", "dense", "hybrid"],
                         default=["full", "lexical", "embedding"])
     parser.add_argument("--top-k", type=int, default=4)
     parser.add_argument("--output", type=Path, default=Path("results/schema-retrieval.json"))
@@ -97,7 +103,7 @@ def main():
     markdown_path = args.output.with_suffix(".md")
     markdown_path.write_text(render_markdown(report), encoding="utf-8")
     for item in comparisons:
-        print(f"{item['strategy']}: recall={item['mean_table_recall']:.1%}, "
+        print(f"{item['strategy']} ({item['ranking_backend']}): recall={item['mean_table_recall']:.1%}, "
               f"complete={item['complete_recall_rate']:.1%}, "
               f"schema={item['mean_schema_character_fraction']:.1%}")
     print(f"Report: {args.output.resolve()}")

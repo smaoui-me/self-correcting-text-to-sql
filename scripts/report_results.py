@@ -76,6 +76,7 @@ def render_report(report):
                   f"| Cases with complete gold-table recall | {percentage(retrieval['full_table_recall_rate'])} |",
                   f"| Mean fraction of tables supplied | {percentage(retrieval['mean_table_fraction'])} |",
                   f"| Mean fraction of schema characters supplied | {percentage(retrieval['mean_schema_character_fraction'])} |",
+                  f"| Mean fraction of approximate schema tokens supplied | {percentage(retrieval['mean_schema_token_fraction'])} |",
                   f"| Mean retrieval latency | {retrieval['mean_retrieval_seconds']:.6f} s |"]
     lines += ["", "## Model-call telemetry", "",
               f"- Cases with telemetry: {telemetry['cases_recorded']}/{len(records)}.",

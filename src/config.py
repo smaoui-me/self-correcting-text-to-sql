@@ -30,6 +30,8 @@ class Settings:
     max_output_tokens: int = 2048
     schema_strategy: str = "full"
     schema_top_k: int = 4
+    schema_expand_foreign_keys: bool = True
+    schema_hybrid_rrf_k: int = 60
     embedding_provider: str = "hash"
     embedding_base_url: str = ""
     embedding_model: str = ""
@@ -42,8 +44,8 @@ class Settings:
             raise ValueError("CACHE_PATH must differ from DATABASE_PATH")
         if self.provider not in {"groq", "compatible"}:
             raise ValueError("LLM_PROVIDER must be groq or compatible")
-        if self.schema_strategy not in {"full", "lexical", "embedding"}:
-            raise ValueError("SCHEMA_STRATEGY must be full, lexical, or embedding")
+        if self.schema_strategy not in {"full", "lexical", "embedding", "hash_vector", "dense", "hybrid"}:
+            raise ValueError("Invalid SCHEMA_STRATEGY")
         if self.embedding_provider not in {"hash", "compatible"}:
             raise ValueError("EMBEDDING_PROVIDER must be hash or compatible")
         for value in (self.requests_per_minute, self.max_wait_seconds, self.request_timeout,
@@ -51,6 +53,7 @@ class Settings:
             if not math.isfinite(value) or value < 0:
                 raise ValueError("Rate and timeout settings must be finite and nonnegative")
         if (self.request_timeout == 0 or self.embedding_timeout == 0 or self.schema_top_k < 1 or
+                self.schema_hybrid_rrf_k < 1 or
                 self.max_output_tokens < 1 or not 0 <= self.rate_limit_retries <= 10):
             raise ValueError("Invalid timeout, token limit, or retry count (0-10)")
         if self.provider == "compatible":
@@ -58,7 +61,8 @@ class Settings:
             url = urlsplit(self.base_url)
             if not self.model or url.scheme not in {"https", "http"} or not url.hostname or url.username or url.password or url.query or url.fragment:
                 raise ValueError("Compatible provider requires LLM_MODEL and an http(s) LLM_BASE_URL without credentials or query")
-        if self.schema_strategy == "embedding" and self.embedding_provider == "compatible":
+        if (self.schema_strategy in {"embedding", "dense", "hybrid"} and
+                self.embedding_provider == "compatible"):
             from urllib.parse import urlsplit
             url = urlsplit(self.embedding_base_url)
             if (not self.embedding_model or url.scheme not in {"https", "http"} or
@@ -72,10 +76,29 @@ class Settings:
                 "request_timeout": self.request_timeout, "max_output_tokens": self.max_output_tokens}
 
     def retrieval_metadata(self):
-        return {"strategy": self.schema_strategy, "top_k": self.schema_top_k,
-                "embedding_provider": self.embedding_provider if self.schema_strategy == "embedding" else None,
-                "embedding_model": (self.embedding_model or "hashing-lexical-v1")
-                if self.schema_strategy == "embedding" else None}
+        vector_strategy = self.schema_strategy in {"embedding", "hash_vector", "dense", "hybrid"}
+        if self.schema_strategy == "hash_vector":
+            backend = "hash_vector"
+        elif self.schema_strategy == "dense":
+            backend = "dense"
+        elif self.schema_strategy == "hybrid":
+            backend = ("hybrid_hash_vector" if self.embedding_provider == "hash"
+                       else "hybrid_dense")
+        elif vector_strategy:
+            backend = {"hash": "hash_vector", "compatible": "dense"}[self.embedding_provider]
+        else:
+            backend = self.schema_strategy
+        actual_provider = ("hash" if self.schema_strategy == "hash_vector" else
+                           "compatible" if self.schema_strategy == "dense" else
+                           self.embedding_provider)
+        return {"strategy": self.schema_strategy, "ranking_backend": backend,
+                "top_k": self.schema_top_k,
+                "expand_foreign_keys": self.schema_expand_foreign_keys,
+                "hybrid_rrf_k": self.schema_hybrid_rrf_k,
+                "embedding_provider": actual_provider if vector_strategy else None,
+                "embedding_model": (self.embedding_model if actual_provider == "compatible"
+                                    else "hashing-lexical-v1")
+                if vector_strategy else None}
 
     @classmethod
     def load(cls) -> "Settings":
@@ -86,8 +109,11 @@ class Settings:
         fallback_model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant") if provider == "groq" else ""
         model = os.getenv("LLM_MODEL") or fallback_model
         cache_value = os.getenv("CACHE_ENABLED", "true").strip().casefold()
+        expansion_value = os.getenv("SCHEMA_EXPAND_FOREIGN_KEYS", "true").strip().casefold()
         if cache_value not in {"true", "false", "1", "0", "yes", "no"}:
             raise ValueError("CACHE_ENABLED must be true or false")
+        if expansion_value not in {"true", "false", "1", "0", "yes", "no"}:
+            raise ValueError("SCHEMA_EXPAND_FOREIGN_KEYS must be true or false")
         return cls(
             database_path=path if path.is_absolute() else ROOT / path,
             model=model,
@@ -100,6 +126,8 @@ class Settings:
             max_output_tokens=int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2048")),
             schema_strategy=os.getenv("SCHEMA_STRATEGY", "full") or "full",
             schema_top_k=int(os.getenv("SCHEMA_TOP_K", "4")),
+            schema_expand_foreign_keys=expansion_value in {"true", "1", "yes"},
+            schema_hybrid_rrf_k=int(os.getenv("SCHEMA_HYBRID_RRF_K", "60")),
             embedding_provider=os.getenv("EMBEDDING_PROVIDER", "hash") or "hash",
             embedding_base_url=os.getenv("EMBEDDING_BASE_URL", ""),
             embedding_model=os.getenv("EMBEDDING_MODEL", ""),
@@ -125,10 +153,14 @@ def create_llm(settings: Settings):
 
 
 def create_schema_retriever(settings: Settings, database):
-    from src.schema_retrieval import CompatibleEmbedder, HashingEmbedder, SchemaRetriever
+    from src.schema_retrieval import (CompatibleEmbedder, HashingEmbedder,
+                                      RetrievalConfig, SchemaRetriever)
     embedder = None
-    if settings.schema_strategy == "embedding":
-        if settings.embedding_provider == "hash":
+    vector_strategy = settings.schema_strategy in {"embedding", "hash_vector", "dense", "hybrid"}
+    if vector_strategy:
+        if settings.schema_strategy == "hash_vector" or settings.embedding_provider == "hash":
+            if settings.schema_strategy == "dense":
+                raise ValueError("SCHEMA_STRATEGY=dense requires EMBEDDING_PROVIDER=compatible")
             embedder = HashingEmbedder()
         else:
             key = (os.getenv("EMBEDDING_API_KEY") or os.getenv("LLM_API_KEY") or "").strip()
@@ -136,4 +168,10 @@ def create_schema_retriever(settings: Settings, database):
                 raise ValueError("Set EMBEDDING_API_KEY for compatible embedding retrieval")
             embedder = CompatibleEmbedder(settings.embedding_base_url, key,
                                            settings.embedding_model, settings.embedding_timeout)
-    return SchemaRetriever(database, settings.schema_strategy, settings.schema_top_k, embedder)
+    config = RetrievalConfig(
+        strategy=settings.schema_strategy,
+        top_k=settings.schema_top_k,
+        expand_foreign_keys=settings.schema_expand_foreign_keys,
+        hybrid_rrf_k=settings.schema_hybrid_rrf_k,
+    )
+    return SchemaRetriever(database, embedder=embedder, config=config)

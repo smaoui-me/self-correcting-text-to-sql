@@ -12,6 +12,8 @@ The repository includes a Docker runtime, a 60-question evaluation dataset, auto
 ![Architecture overview showing schema selection, the LangGraph correction cycle, read-only execution, and independent evaluation](docs/assets/system-overview.svg)
 
 See the [visual guide](docs/visual-guide.md) for the state machine, schema-retrieval pipeline, evaluation layers, and measured retrieval trade-off.
+The [video demo plan](docs/video-demo.md) provides a reproducible walkthrough and exact claim boundaries.
+The [paired correction experiment](docs/correction-experiment.md) compares zero, one, and two repair budgets without regenerating the initial SQL.
 
 ## Problem
 
@@ -44,7 +46,7 @@ Request pacing, retry budgets, timeouts, and output-token limits are configurabl
 
 ## Schema retrieval and embeddings
 
-The default `SCHEMA_STRATEGY=full` sends the complete SQLite schema. This remains the reference strategy for Chinook because its 11 tables fit comfortably in the prompt. For larger schemas, `lexical` ranks table-level DDL documents with BM25-style token scoring, while `embedding` ranks the same documents by vector similarity. Retrieved seed tables are expanded with direct foreign-key neighbors and shortest foreign-key paths so the model receives likely join tables.
+The default `SCHEMA_STRATEGY=full` sends the complete SQLite schema. This remains the reference strategy for Chinook because its 11 tables fit comfortably in the prompt. For larger schemas, `lexical` ranks table-level DDL documents with BM25-style token scoring, `hash_vector` names the deterministic lexical-vector baseline, `dense` uses a compatible embeddings endpoint, and `hybrid` combines lexical and vector ranks with reciprocal-rank fusion. The legacy `embedding` setting remains supported. Retrieved seed tables are expanded with direct foreign-key neighbors and shortest foreign-key paths so the model receives likely join tables.
 
 The default embedding backend, `hash`, is a deterministic dependency-free lexical vector baseline. It is useful for testing the retrieval pipeline but is **not a semantic neural embedding model**. Set `EMBEDDING_PROVIDER=compatible`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and `EMBEDDING_API_KEY` to evaluate a real OpenAI-compatible embeddings endpoint independently of the chat-model provider.
 

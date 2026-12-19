@@ -19,6 +19,11 @@ The database inspector creates one document per SQLite table. Each document cont
 | `lexical` | BM25-style token matching over table DDL | None |
 | `embedding` + `hash` | Deterministic feature-hashed lexical vectors and cosine similarity | None |
 | `embedding` + `compatible` | Dense vectors from an OpenAI-compatible `/embeddings` endpoint | Configured endpoint |
+| `hash_vector` | Explicit name for the deterministic lexical hashing backend | None |
+| `dense` | Explicit name for compatible dense embeddings with cosine similarity | Configured endpoint |
+| `hybrid` | Reciprocal-rank fusion of BM25-style and vector rankings | Vector backend only |
+
+`embedding` remains a backward-compatible alias. New experiments should use `hash_vector` or `dense` so lexical hashing cannot be mistaken for semantic embeddings. `hybrid` records whether its vector component is hashing or dense. Optional reranking is exposed through an injected reranker interface and is applied before foreign-key expansion.
 
 The hashing backend validates the vector retrieval path but does not measure semantic embeddings. A dense experiment must record the embedding provider, exact model ID or local model digest, endpoint behavior, and query/document preprocessing.
 
@@ -34,7 +39,11 @@ Gold tables are derived from each reference SQL statement using SQLite's authori
 | Complete-recall rate | Cases with every gold table retrieved / scored cases |
 | Table precision | Retrieved gold tables / all retrieved tables |
 | Schema-character fraction | Retrieved DDL characters / full-schema DDL characters |
-| Retrieval latency | Wall time to rank and expand one question |
+| Approximate schema-token fraction | Deterministic identifier-token count / full-schema count |
+| Index-build latency | Schema inspection, preprocessing, and document embedding |
+| Retrieval latency | Warm query embedding, ranking, optional reranking, and expansion |
+
+The built-in `regex-identifier-v1` token counter is reproducible and provider-independent, but it is not a model tokenizer. Exact prompt-token comparisons should additionally record provider-reported input tokens or a named model tokenizer.
 
 Gold-table recall is a necessary diagnostic, not proof of SQL correctness. A model can ignore a supplied table, and a different valid SQL query can use a different table set from the reference.
 
@@ -59,16 +68,19 @@ The result does not support replacing full-schema prompting for Chinook. A top-k
 
 ## End-to-end comparison protocol
 
-For each strategy, keep the database hash, question-bank hash, chat model, temperature, output limit, retry policy, and case order fixed. Run at least three repetitions because provider failures and model outputs vary. Report:
+For each strategy, keep the database hash, question-bank hash, chat model, temperature, output limit, retry policy, and case order fixed. Run at least three repetitions because provider failures and model outputs vary. The retrieval-only runner passes the same cases to every requested strategy in the same order. Report:
 
 - end-to-end and provider-adjusted result accuracy;
 - gold-table recall and complete-recall rate;
 - generation input tokens, total tokens, and latency;
 - retrieval latency and embedding API failures;
+- index construction separately from warm query latency;
 - SQL execution repair rate;
 - results by intent family and wording category.
 
 Do not compare an embedding strategy against a full-schema run from another model or provider configuration. Do not combine provider failures with retrieval misses when diagnosing the cause.
+
+Hybrid reciprocal-rank fusion adds no dependency and avoids directly combining BM25 and cosine scores with incompatible scales. Actual dense retrieval continues to use the existing `httpx` compatible-endpoint client. A local embedding or cross-encoder reranker would require an optional dependency such as `sentence-transformers` and its model weights; it is intentionally not part of the default installation.
 
 ## Running another SQLite database
 
