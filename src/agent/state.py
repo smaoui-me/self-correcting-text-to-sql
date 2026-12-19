@@ -17,7 +17,7 @@ class AgentState(TypedDict):
     schema: str  # SQLite DDL including foreign keys; inspected once per request.
     generated_sql: str  # Replaced by generate_sql and each self_correct call.
     execution_result: QueryResult | None  # None means no successful result yet.
-    error_message: str | None  # Raw sqlite traceback; cleared on success.
+    error_message: str | None  # Sanitized SQLite error for repair; cleared on success.
     retry_count: int  # Number of failed executions (NOT number of LLM calls).
     final_answer: str  # User-facing response, set by a terminal node.
     attempts: list[Attempt]  # New list returned each time; no in-place mutation.

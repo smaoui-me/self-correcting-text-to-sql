@@ -58,14 +58,16 @@ def test_evaluation_paths(database, case, failures):
     assert all(t >= 0 for t in record["retry_latencies_seconds"])
 
 
-def test_exhaustion_and_raw_error_feedback(database):
+def test_exhaustion_and_sanitized_error_feedback(database):
     model = ScriptedModel(["SELECT Missing FROM Customer"] * 3)
     state = build_graph(database, model).invoke(initial_state("List customers", database.schema()))
     assert state["retry_count"] == 3
     assert len(state["attempts"]) == 3
     assert state["execution_result"] is None
     assert "3 attempts" in state["final_answer"]
-    assert "Traceback" in state["error_message"]
+    assert "OperationalError" in state["error_message"]
+    assert "Traceback" not in state["error_message"]
+    assert str(database.path) not in state["error_message"]
     repair_payload = json.loads(model.messages[1][1].content)
     assert "no such column: Missing" in repair_payload["error"]
     assert repair_payload["failed_sql"] == "SELECT Missing FROM Customer"

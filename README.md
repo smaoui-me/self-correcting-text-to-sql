@@ -14,6 +14,9 @@ The repository includes a Docker runtime, a 60-question evaluation dataset, auto
 See the [visual guide](docs/visual-guide.md) for the state machine, schema-retrieval pipeline, evaluation layers, and measured retrieval trade-off.
 The [video demo plan](docs/video-demo.md) provides a reproducible walkthrough and exact claim boundaries.
 The [paired correction experiment](docs/correction-experiment.md) compares zero, one, and two repair budgets without regenerating the initial SQL.
+The [SQL security boundary](docs/sql-security.md) documents database-enforced restrictions, application limits, and residual risk.
+The [workflow review](docs/workflow-review.md) proposes an incremental state-contract cleanup for approval before implementation.
+The [public benchmark review](docs/public-benchmarks.md) defines a license-aware adapter plan for Spider and BIRD without claiming compatibility.
 
 ## Problem
 
@@ -228,7 +231,7 @@ The offline schema-linking sweep shows why RAG is not automatically better. With
 
 ## Runtime constraints
 
-Compose runs as a non-root user with a read-only filesystem, writable results mount, temporary storage, dropped capabilities, and CPU/memory/process limits. SQLite also uses read-only connections, an authorizer permitting read operations, single-statement execution, a cooperative deadline, and a 1,000-row result limit. Formatting previews at most 50 rows.
+Compose runs as a non-root user with a read-only filesystem, writable results mount, temporary storage, dropped capabilities, and CPU/memory/process limits. SQLite also uses read-only connections, defensive configuration where supported, an authorizer permitting read operations, disabled extension loading, no attached databases, single-statement execution, a cooperative deadline, and SQL/value/column/row/result-byte limits. Formatting previews at most 50 rows. See the [security design and regression coverage](docs/sql-security.md).
 
 These controls do not provide per-user data authorization. Questions, schema, repair errors, and result previews are sent to the configured model provider. Reports remain local and are Git-ignored by default; review artifacts before publishing. The [Chinook license](https://github.com/lerocha/chinook-database/blob/master/LICENSE.md) applies to the dataset.
 

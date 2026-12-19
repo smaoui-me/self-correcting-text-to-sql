@@ -18,19 +18,44 @@ class SchemaChunk(TypedDict):
 
 
 class Database:
-    def __init__(self, path: Path, max_rows: int = 1000, timeout: float = 2.0):
+    def __init__(self, path: Path, max_rows: int = 1000, timeout: float = 2.0,
+                 max_result_bytes: int = 1_000_000,
+                 max_value_bytes: int = 256_000,
+                 max_columns: int = 100,
+                 max_sql_chars: int = 20_000):
         self.path = Path(path).resolve()
         if not self.path.is_file():
             raise FileNotFoundError(f"Database missing: {self.path}. Run python scripts/setup_db.py")
-        if max_rows < 1 or timeout <= 0:
-            raise ValueError("max_rows and timeout must be positive")
+        limits = (max_rows, timeout, max_result_bytes, max_value_bytes,
+                  max_columns, max_sql_chars)
+        if any(value <= 0 for value in limits):
+            raise ValueError("Database execution limits must be positive")
         self.max_rows = max_rows
         self.timeout = timeout
+        self.max_result_bytes = max_result_bytes
+        self.max_value_bytes = max_value_bytes
+        self.max_columns = max_columns
+        self.max_sql_chars = max_sql_chars
 
     def connect(self):
         connection = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True,
                                      timeout=self.timeout)
+        # These are database-enforced controls. They apply even when SQL is
+        # disguised with comments, CTEs, or unusual whitespace.
+        connection.enable_load_extension(False)
         connection.execute("PRAGMA query_only=ON")
+        connection.execute("PRAGMA trusted_schema=OFF")
+        defensive = getattr(sqlite3, "SQLITE_DBCONFIG_DEFENSIVE", None)
+        if defensive is not None and hasattr(connection, "setconfig"):
+            connection.setconfig(defensive, True)
+        for category, limit in (
+            (getattr(sqlite3, "SQLITE_LIMIT_LENGTH", None), self.max_value_bytes),
+            (getattr(sqlite3, "SQLITE_LIMIT_SQL_LENGTH", None), self.max_sql_chars),
+            (getattr(sqlite3, "SQLITE_LIMIT_COLUMN", None), self.max_columns),
+            (getattr(sqlite3, "SQLITE_LIMIT_ATTACHED", None), 0),
+        ):
+            if category is not None and hasattr(connection, "setlimit"):
+                connection.setlimit(category, limit)
         return connection
 
     def schema(self) -> str:
@@ -81,8 +106,11 @@ class Database:
         return sorted(tables, key=str.casefold)
 
     def execute(self, sql: str) -> QueryResult:
-        if len(sql) > 20_000:
-            raise sqlite3.OperationalError("SQL exceeds the 20000 character limit")
+        if not isinstance(sql, str) or not sql.strip():
+            raise sqlite3.OperationalError("A non-empty SQL statement is required")
+        if len(sql) > self.max_sql_chars:
+            raise sqlite3.OperationalError(
+                f"SQL exceeds the {self.max_sql_chars} character limit")
         # An allowlist at SQLite's authorizer boundary handles comments and CTEs;
         # keyword matching alone cannot securely classify arbitrary SQL.
         allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ,
@@ -107,5 +135,16 @@ class Database:
                 raise sqlite3.OperationalError(
                     f"Result exceeds {self.max_rows} rows; aggregate or use an appropriate LIMIT"
                 )
-            return {"columns": [item[0] for item in cursor.description],
-                    "rows": [list(row) for row in rows]}
+            columns = [item[0] for item in cursor.description]
+            size = sum(len(name.encode("utf-8", errors="replace")) for name in columns)
+            for row in rows:
+                for value in row:
+                    if isinstance(value, bytes):
+                        size += len(value)
+                    elif value is not None:
+                        size += len(str(value).encode("utf-8", errors="replace"))
+                    if size > self.max_result_bytes:
+                        raise sqlite3.OperationalError(
+                            f"Result exceeds the {self.max_result_bytes} byte limit; "
+                            "aggregate or select fewer values")
+            return {"columns": columns, "rows": [list(row) for row in rows]}

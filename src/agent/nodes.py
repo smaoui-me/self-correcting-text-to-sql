@@ -4,7 +4,6 @@ import logging
 import re
 import sqlite3
 import time
-import traceback
 from typing import Protocol
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -65,8 +64,10 @@ class AgentNodes:
         result, error = None, None
         try:
             result = self.database.execute(state["generated_sql"])
-        except sqlite3.Error:
-            error = traceback.format_exc()
+        except sqlite3.Error as exc:
+            # Keep enough detail for SQL repair without leaking stack traces,
+            # filesystem paths, source lines, or other process internals.
+            error = f"{type(exc).__name__}: {exc}"
         attempt = {"sql": state["generated_sql"], "result": result, "error": error,
                    "execution_seconds": time.perf_counter() - start,
                    "correction_seconds": state["correction_seconds"]}
